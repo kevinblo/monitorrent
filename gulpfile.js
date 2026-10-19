@@ -50,7 +50,9 @@ function lint() {
 function prepareTemplates() {
   return gulp.src(paths.templates)
     .pipe(htmlmin({collapseWhitespace: true}))
-    .pipe(templateCache({module: 'monitorrent'}));
+    // templatecache 3 on gulp 5 builds keys as '/controllers/...', but templateUrl in the app is
+    // 'controllers/...': without the strip every partial misses the cache and 404s on the server
+    .pipe(templateCache({module: 'monitorrent', transformUrl: function (url) { return url.replace(/^\/+/, ''); }}));
 }
 
 function scripts(cb) {

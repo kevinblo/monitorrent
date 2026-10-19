@@ -116,6 +116,10 @@ To get monitorrent up and running execute following commands:
 > binary files (png, ico, the release zip input) passes `encoding: false`; dropping it corrupts the images.
 > Plugin versions are pinned exactly in `package.json` (there is no lock file); `gulp-zip` stays on 5.x
 > because 6.x is ESM-only and cannot be `require`d.
+> `gulp-angular-templatecache` 3 on gulp 5 names cached templates `/controllers/...` while the app asks for
+> `controllers/...`; `transformUrl` strips the leading slash. Without it the bundle still builds, but every
+> page fails with `$compile:tpload ... 404`. After touching the template build, check the keys:
+> `grep -o 'put("[^"]*\.html"' webapp/scripts/monitorrent.js` must print paths without a leading `/`.
 
 This will start webserver on port 6687
 
