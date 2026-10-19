@@ -135,7 +135,6 @@ def main():
             config_path = parsed_args.config or self.config
             if os.path.isfile(config_path):
                 # noinspection PyBroadException
-                log.bind(config_is_file=True)
                 try:
                     parsed_config = {}
                     with open(config_path) as config_file:
@@ -144,7 +143,7 @@ def main():
                     self.ip = parsed_config.get('ip', self.ip)
                     self.port = parsed_config.get('port', self.port)
                     self.db_path = parsed_config.get('db_path', self.db_path)
-                    self.playwright_timeout = parsed_config.get('playwright_timeout', self.db_path)
+                    self.playwright_timeout = parsed_config.get('playwright_timeout', self.playwright_timeout)
                 except:
                     ex, val, tb = sys.exc_info()
                     warnings.warn('Error reading: {0}: {1} ({2}'.format(parsed_args.config, ex, val))

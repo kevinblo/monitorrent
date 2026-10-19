@@ -102,3 +102,29 @@ class TestStaticFiles(RestTestBase):
 
             self.simulate_request('/index.html')
             self.assertEqual(self.srmock.status, falcon.HTTP_NOT_FOUND)
+
+    def test_static_index_wrong_if_modified_since(self):
+        index_text = u'<HTML></HTML>'
+        stat_class = namedtuple('stat_class', ['st_mtime'])
+        stat = stat_class(st_mtime=1105022732.0)
+        with patch("monitorrent.rest.static_file.open", mock_open(read_data=index_text), create=True), \
+                patch("monitorrent.rest.static_file.os.path.isfile", Mock(return_value=True), create=True), \
+                patch("monitorrent.rest.static_file.os.stat", Mock(return_value=stat), create=True), \
+                patch("monitorrent.rest.static_file.os.path.getsize", MagicMock(return_value=len(index_text)),
+                      create=True):
+            s = StaticFiles('folder', 'index.html', False)
+            self.api.add_route('/index.html', s)
+
+            self.simulate_request('/index.html', headers={'If-Modified-Since': 'not a date'})
+            self.assertEqual(self.srmock.status, falcon.HTTP_OK)
+
+    @data(u'../secret.db', u'/etc/passwd')
+    def test_file_outside_folder_not_found(self, filename):
+        isfile = MagicMock(return_value=True)
+        with patch("monitorrent.rest.static_file.os.path.isfile", isfile, create=True):
+            s = StaticFiles('folder', None, False)
+
+            # a url segment can't carry '/' on Linux, call the responder directly to emulate Windows '..\\'
+            with self.assertRaises(falcon.HTTPNotFound):
+                s.on_get(None, MagicMock(), filename)
+            isfile.assert_not_called()

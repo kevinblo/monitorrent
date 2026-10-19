@@ -2,6 +2,7 @@
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 import smtplib
+import ssl
 from sqlalchemy import Column, String, Integer, ForeignKey, Boolean, Enum
 from monitorrent.plugin_managers import register_plugin
 from monitorrent.plugins.notifiers import NotificationException, NotifierPlugin, Notifier, NotifierType
@@ -101,13 +102,13 @@ class EmailNotifierPlugin(NotifierPlugin):
 
     @staticmethod
     def _create_server(settings):
+        timeout = settings.timeout or 30
         if settings.connection_security == 'SSL':
-            server = smtplib.SMTP_SSL(settings.host, settings.port)
+            server = smtplib.SMTP_SSL(settings.host, settings.port, timeout=timeout, context=ssl.create_default_context())
         else:
-            server = smtplib.SMTP(settings.host, settings.port)
-        server.timeout = settings.timeout or 30
+            server = smtplib.SMTP(settings.host, settings.port, timeout=timeout)
         if settings.connection_security == 'TLS':
-            server.starttls()
+            server.starttls(context=ssl.create_default_context())
         return server
 
     @staticmethod

@@ -1,5 +1,6 @@
 import abc
 import html
+import time
 
 import cloudscraper
 import requests
@@ -391,8 +392,14 @@ def extract_cloudflare_credentials_and_headers(url: str, headers: dict, cookies:
 
             url_parse: Url = urllib3.util.parse_url(url)
             new_cookies = {}
+            deadline = time.monotonic() + timeout / 1000.0
             while 'cf_clearance' not in new_cookies:
                 page_cookies = context.cookies(url_parse.scheme + "://" + url_parse.hostname)
                 new_cookies = {k['name']: k['value'] for k in page_cookies if k['name'] in ['cf_clearance']}
+                if 'cf_clearance' in new_cookies:
+                    break
+                if time.monotonic() > deadline:
+                    raise CloudflareException('cf_clearance cookie was not received in {0} ms'.format(timeout))
+                page.wait_for_timeout(500)
 
             return req_headers, new_cookies

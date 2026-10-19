@@ -161,6 +161,17 @@ class EngineRunnerTest(TestCase, WithEngineRunnerTest):
                                           self.notifier_manager,
                                           interval=interval)
 
+    def test_queue_accepts_run_messages_with_different_ids(self):
+        # RunMessage(1, None) and RunMessage(1, [ids]) are not comparable as plain tuples
+        self.create_runner(interval=3600)
+        self.engine_runner.is_executing = True
+        try:
+            self.engine_runner._put_message(EngineRunner._run_message())
+            self.engine_runner._put_message(EngineRunner._run_message(ids=[1]))
+            self.engine_runner._put_message(EngineRunner._run_message())
+        finally:
+            self.stop_runner()
+
     def test_stop_bofore_execute(self):
         execute_mock = MagicMock()
 

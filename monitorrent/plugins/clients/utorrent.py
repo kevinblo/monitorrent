@@ -112,7 +112,7 @@ class UTorrentClientPlugin(object):
         torrents = parameters['session'].get(parameters['target'],
                                              params=payload)
         array = json.loads(torrents.text)['torrents']
-        torrent = next(torrent for torrent in array if torrent[0] == torrent_hash)
+        torrent = next((torrent for torrent in array if torrent[0] == torrent_hash), None)
         if torrent:
             return {
                 "name": torrent[2],

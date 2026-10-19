@@ -18,8 +18,9 @@ class SettingsExecute(object):
             raise falcon.HTTPBadRequest(title='BodyRequired', description='Expecting not empty JSON body')
 
         settings = req.json
-        if 'interval' not in settings or not isinstance(settings['interval'], int):
-            raise falcon.HTTPBadRequest(title='WrongParameter', description='"interval" int value is required')
+        interval = settings.get('interval')
+        if not isinstance(interval, int) or isinstance(interval, bool) or interval <= 0:
+            raise falcon.HTTPBadRequest(title='WrongParameter', description='"interval" positive int value is required')
 
         self.engine_runner.interval = int(settings['interval'])
         resp.status = falcon.HTTP_NO_CONTENT

@@ -27,7 +27,11 @@ class StaticFiles(object):
 
         file_path = filename or self.filename
         if self.folder:
-            file_path = os.path.join(self.folder, file_path)
+            folder = os.path.realpath(self.folder)
+            file_path = os.path.realpath(os.path.join(folder, file_path))
+            # filename comes from the url: on Windows ..\ and C:\ fit into one path segment
+            if not self._is_inside(folder, file_path):
+                raise falcon.HTTPNotFound(description='Requested page not found')
         if not os.path.isfile(file_path):
             raise falcon.HTTPNotFound(description='Requested page not found')
 
@@ -44,7 +48,8 @@ class StaticFiles(object):
         resp.set_headers(headers)
 
         if_modified_since = req.get_header('if-modified-since', None)
-        if if_modified_since and (parsedate(if_modified_since) >= parsedate(last_modified)):
+        if_modified_since = parsedate(if_modified_since) if if_modified_since else None
+        if if_modified_since and (if_modified_since >= parsedate(last_modified)):
             resp.status = falcon.HTTP_NOT_MODIFIED
             return
 
@@ -55,6 +60,14 @@ class StaticFiles(object):
 
         resp.content_length = os.path.getsize(file_path)
         resp.stream = open(file_path, mode='rb')
+
+    @staticmethod
+    def _is_inside(folder, file_path):
+        try:
+            return os.path.commonpath([folder, file_path]) == folder
+        except ValueError:
+            # different drives on Windows
+            return False
 
     @staticmethod
     def _get_static_info(file_path):

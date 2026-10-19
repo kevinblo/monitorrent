@@ -1,5 +1,6 @@
 from builtins import object
 import falcon
+from monitorrent.rest import is_password_valid
 from monitorrent.settings_manager import SettingsManager
 
 
@@ -27,7 +28,7 @@ class SettingsAuthentication(object):
         if not isinstance(is_authentication_enabled, bool):
             raise falcon.HTTPBadRequest(title='WrongValue', description='"is_authentication_enabled" have to be bool')
 
-        if password != self.settings_manager.get_password():
+        if not is_password_valid(password, self.settings_manager.get_password()):
             raise falcon.HTTPBadRequest(title='WrongValue', description='"password" is wrong')
         self.settings_manager.set_is_authentication_enabled(is_authentication_enabled)
         resp.status = falcon.HTTP_NO_CONTENT

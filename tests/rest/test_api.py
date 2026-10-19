@@ -3,7 +3,7 @@ from builtins import object
 import falcon
 from enum import Enum
 from datetime import datetime
-from monitorrent.rest import MonitorrentJSONEncoder
+from monitorrent.rest import MonitorrentJSONEncoder, is_password_valid
 from unittest import TestCase
 from ddt import ddt, data, unpack
 from monitorrent.plugins.status import Status
@@ -39,6 +39,20 @@ class MonitorrentJSONEncoderTest(TestCase):
     @data(SomeEnum.Value1, SomeEnum.Value2, SomeEnum.Value3, SomeEnum.Value4)
     def test_some_enum_encode(self, value):
         self.assertEqual(str(value), self.encoder.default(value))
+
+
+@ddt
+class IsPasswordValidTest(TestCase):
+    @data(('monitorrent', 'monitorrent', True),
+          (u'пароль', u'пароль', True),
+          ('monitorrent', 'Monitorrent', False),
+          (u'пароль', 'password', False),
+          (None, 'monitorrent', False),
+          (12345, '12345', False),
+          ('', 'monitorrent', False))
+    @unpack
+    def test_is_password_valid(self, password, expected, result):
+        self.assertEqual(result, is_password_valid(password, expected))
 
 
 class MiddlewareClassResource(object):

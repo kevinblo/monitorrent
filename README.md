@@ -190,6 +190,32 @@ tag `X.Y.Z` (no `v` prefix: the new-version checker and `version:check` compare 
 > NOTE: config.py is regular python file with variables and values:
 > `debug = True`, `ip = '127.0.0.1''`
 
+## Security notes
+
+Behaviour changes in 1.5.0 (from the code review):
+
+- Email notifier verifies the SMTP server certificate (SSL and STARTTLS) using the system CA store.
+  A server with a self-signed certificate now fails to send instead of silently accepting any certificate.
+- `PUT /api/settings/execute` accepts only a positive integer `interval` (`0`, negatives and `true` used to
+  turn the scheduler into a busy loop).
+- Cloudflare challenge solving gives up after `playwright_timeout` instead of spinning forever and
+  blocking all further checks.
+- Passwords are compared in constant time; static files cannot be served from outside their folder.
+
+Known and **not** fixed yet (need a behaviour or data migration decision):
+
+- Default password `monitorrent` and the server listens on `0.0.0.0`: change the password or bind with
+  `MONITORRENT_IP=127.0.0.1` behind a reverse proxy. There is no login rate limit.
+- `--debug` / `MONITORRENT_DEBUG` uses a fixed cookie signing key: never enable it on a reachable instance.
+- `GET /api/notifiers/{name}` returns notifier secrets (SMTP password, bot tokens) to any authenticated
+  client; the settings UI depends on it.
+- Admin, tracker, client and notifier passwords are stored in plain text in `monitorrent.db`: protect the file
+  (and its backups) accordingly.
+- Session cookie has no expiry, survives a password change until restart and has no `SameSite` attribute.
+- The container runs as root; switching to a non-root user needs a migration note for existing bind-mounted
+  `monitorrent.db` files owned by root.
+- Frontend loads jQuery 1.11 / AngularJS 1.5 from CDNs without SRI.
+
 ## Screenshots:
 
 ### Main page

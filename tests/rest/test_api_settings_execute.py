@@ -43,6 +43,18 @@ class SettingsExecuteTest(RestTestBase):
 
         self.assertEqual(self.srmock.status, falcon.HTTP_NO_CONTENT)
 
+    @data(0, -1, True, 1.5)
+    def test_set_interval_wrong_interval_value(self, value):
+        engine_runner = SettingsExecuteTest.Bunch()
+        engine_runner.interval = 399
+        settings_execute_resource = SettingsExecute(engine_runner)
+        self.api.add_route('/api/settings/execute', settings_execute_resource)
+
+        self.simulate_request("/api/settings/execute", method="PUT", body=json.dumps({'interval': value}))
+
+        self.assertEqual(self.srmock.status, falcon.HTTP_BAD_REQUEST)
+        self.assertEqual(engine_runner.interval, 399)
+
     def test_set_interval_wrong_interval_type(self):
         engine_runner = SettingsExecuteTest.Bunch()
         engine_runner.interval = 399

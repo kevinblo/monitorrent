@@ -2,6 +2,7 @@
 init code for run falcon API
 """
 import json
+import hmac
 import datetime
 import falcon
 from enum import Enum
@@ -139,6 +140,13 @@ class AuthMiddleware(object):
             cls.auth_enabled = classmethod(lambda lcls: auth_enabled())
         else:
             cls.auth_enabled = None
+
+
+def is_password_valid(password, expected):
+    """constant time password comparison, non string values are never valid"""
+    if not isinstance(password, str) or not isinstance(expected, str):
+        return False
+    return hmac.compare_digest(password.encode('utf-8'), expected.encode('utf-8'))
 
 
 def no_auth(obj):

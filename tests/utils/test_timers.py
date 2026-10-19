@@ -53,3 +53,12 @@ class TimersTest(TestCase):
             assert timer_thread.daemon is True
 
             cancel()
+
+    def test_timer_survives_failed_timer_func(self):
+        execute_mock = MagicMock(side_effect=Exception('failed'))
+
+        cancel = timer(0.1, execute_mock)
+
+        sleep(0.5)
+        cancel()
+        self.assertTrue(execute_mock.call_count > 2)

@@ -60,7 +60,7 @@ class PushbulletNotifierPlugin(NotifierPlugin):
         }
 
         request = requests.post('https://api.pushbullet.com/v2/pushes', data=parameters,
-                                headers=self.get_headers(settings.access_token))
+                                headers=self.get_headers(settings.access_token), timeout=30)
         if request.status_code != 200:
             raise PushbulletException(2, 'Failed to send Pushbullet notification')
         return True

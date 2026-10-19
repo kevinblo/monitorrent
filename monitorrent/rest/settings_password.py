@@ -1,5 +1,6 @@
 from builtins import object
 import falcon
+from monitorrent.rest import is_password_valid
 from monitorrent.settings_manager import SettingsManager
 
 
@@ -21,7 +22,7 @@ class SettingsPassword(object):
         old_password = req.json['old_password']
         new_password = req.json['new_password']
 
-        if old_password != self.settings_manager.get_password():
+        if not is_password_valid(old_password, self.settings_manager.get_password()):
             raise falcon.HTTPBadRequest(title='WrongValue', description='"old_password" is wrong')
         self.settings_manager.set_password(new_password)
         resp.status = falcon.HTTP_NO_CONTENT

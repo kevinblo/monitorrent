@@ -116,7 +116,7 @@ class TelegramNotifierPlugin(NotifierPlugin):
                 u'text': text,
             }
 
-            request = requests.post(api_url, data=parameters)
+            request = requests.post(api_url, data=parameters, timeout=30)
 
             if request.status_code != 200:
                 if errors_chat_ids is None:

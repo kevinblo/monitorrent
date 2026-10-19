@@ -63,7 +63,7 @@ class PushoverNotifierPlugin(NotifierPlugin):
             u'key': settings.access_token
         }
 
-        request = requests.post('https://api.pushover.net/1/messages.json', data=parameters)
+        request = requests.post('https://api.pushover.net/1/messages.json', data=parameters, timeout=30)
 
         if request.status_code != 200:
             raise PushoverException(2, 'Failed to send Pushover notification')

@@ -1,4 +1,5 @@
 import sys
+import itertools
 
 import logging
 import six
@@ -527,6 +528,8 @@ class EngineRunner(threading.Thread):
         self._interval = float(interval_param) if interval_param else 7200
         self._last_execute = last_execute_param
         self.message_box = PriorityQueue()
+        # tie breaker: RunMessage(1, None) and RunMessage(1, [ids]) are not comparable
+        self._message_counter = itertools.count()
 
         self.timer_cancel = None
         self._create_timer()
@@ -570,25 +573,26 @@ class EngineRunner(threading.Thread):
                 pass
 
     def stop(self):
-        self.message_box.put(EngineRunner._stop_message())
+        self._put_message(EngineRunner._stop_message(), block=True)
 
     def execute(self, ids):
         if not self.is_executing:
-            msg = EngineRunner._run_message(ids=ids)
-            self.message_box.put_nowait(msg)
+            self._put_message(EngineRunner._run_message(ids=ids))
 
     def _create_timer(self):
         def timer_fn():
-            msg = EngineRunner._run_message()
-            self.message_box.put_nowait(msg)
+            self._put_message(EngineRunner._run_message())
 
         if self.timer_cancel is not None:
             self.timer_cancel()
 
         self.timer_cancel = timer(self.interval, timer_fn)
 
+    def _put_message(self, msg, block=False):
+        self.message_box.put((msg.priority, next(self._message_counter), msg), block=block)
+
     def _receive(self):
-        return self.message_box.get(block=True)
+        return self.message_box.get(block=True)[2]
 
     # noinspection PyBroadException
     def _execute(self, ids=None):
@@ -601,7 +605,7 @@ class EngineRunner(threading.Thread):
                             self.clients_manager, self.notifier_manager)
             engine.execute(ids)
         except:
-            caught_exception = sys.exc_info()[0]
+            caught_exception = sys.exc_info()[1]
             log.error("An error has occurred during execute", exception=str(caught_exception))
         finally:
             self.is_executing = False

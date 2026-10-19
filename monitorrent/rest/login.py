@@ -1,6 +1,6 @@
 from builtins import object
 import falcon
-from monitorrent.rest import MonitorrentRequest, MonitorrentResponse, AuthMiddleware, no_auth
+from monitorrent.rest import MonitorrentRequest, MonitorrentResponse, AuthMiddleware, no_auth, is_password_valid
 from monitorrent.settings_manager import SettingsManager
 
 
@@ -22,7 +22,7 @@ class Login(object):
         if body is None or 'password' not in body:
             raise falcon.HTTPBadRequest(title='WrongPassword', description='password is not specified')
         password = body['password']
-        if password != self.settings_manager.get_password():
+        if not is_password_valid(password, self.settings_manager.get_password()):
             raise falcon.HTTPUnauthorized(title='WrongPassword', description='password is not correct')
         AuthMiddleware.authenticate(resp)
 

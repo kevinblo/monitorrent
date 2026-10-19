@@ -63,7 +63,7 @@ class PushAllNotifierPlugin(NotifierPlugin):
             u'key': settings.access_token
         }
 
-        request = requests.post('https://pushall.ru/api.php', data=parameters)
+        request = requests.post('https://pushall.ru/api.php', data=parameters, timeout=30)
         result = json.loads(request.text)
 
         if 'error' in result:
