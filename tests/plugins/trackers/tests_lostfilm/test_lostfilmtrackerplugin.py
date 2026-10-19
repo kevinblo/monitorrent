@@ -200,9 +200,9 @@ class TestLostFilmTrackerPlugin(ReadContentMixin, DbTestCase):
                    text=self.read_httpretty_content('v_search.php_c=245&s=2&e=12.html', encoding='utf-8'))
         mocker.get('https://www.lostfilm.tv/v_search.php?a=245002011',
                    text=self.read_httpretty_content('v_search.php_c=245&s=2&e=11.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=12&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=12&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=245&s=2&e=12.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=11&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=11&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=245&s=2&e=11.html', encoding='utf-8'))
 
         # Scream series
@@ -210,11 +210,11 @@ class TestLostFilmTrackerPlugin(ReadContentMixin, DbTestCase):
                    text=self.read_httpretty_content('Series_Scream.html', encoding='utf-8'))
         mocker.get('https://www.lostfilm.tv/v_search.php?a=251002013',
                    text=self.read_httpretty_content('v_search.php_c=245&s=2&e=11.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=251&s=2&e=13&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=251&s=2&e=13&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=251&s=2&e=13.html', encoding='utf-8'))
 
         # tracktor.in download all files
-        mocker.get(re.compile('http://tracktor.in/td.php(\?s=.*)?'), content=torrent_body,
+        mocker.get(re.compile(r'http://tracktor.in/td.php(\?s=.*)?'), content=torrent_body,
                    headers={'content-disposition': 'attachment; filename=' + file_name})
 
         self.plugin.tracker.setup(helper.real_session)
@@ -251,9 +251,9 @@ class TestLostFilmTrackerPlugin(ReadContentMixin, DbTestCase):
                    text=self.read_httpretty_content('v_search.php_c=245&s=2&e=12.html', encoding='utf-8'))
         mocker.get('https://www.lostfilm.tv/v_search.php?a=245002011',
                    text=self.read_httpretty_content('v_search.php_c=245&s=2&e=11.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=12&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=12&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=245&s=2&e=12.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=11&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=11&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=245&s=2&e=11.html', encoding='utf-8'))
 
         # Scream series
@@ -261,11 +261,11 @@ class TestLostFilmTrackerPlugin(ReadContentMixin, DbTestCase):
                    text=self.read_httpretty_content('Series_Scream.html', encoding='utf-8'))
         mocker.get('https://www.lostfilm.tv/v_search.php?a=251002013',
                    text=self.read_httpretty_content('v_search.php_c=245&s=2&e=11.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=251&s=2&e=13&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=251&s=2&e=13&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=251&s=2&e=13.html', encoding='utf-8'))
 
         # tracktor.in download all files
-        mocker.get(re.compile('http://tracktor.in/td.php(\?s=.*)?'), content=torrent_body,
+        mocker.get(re.compile(r'http://tracktor.in/td.php(\?s=.*)?'), content=torrent_body,
                    headers={'content-disposition': 'attachment; filename=' + file_name})
 
         # with filename
@@ -339,7 +339,7 @@ class TestLostFilmTrackerPlugin(ReadContentMixin, DbTestCase):
 
         mocker.get('https://www.lostfilm.tv/v_search.php?a=98002022',
                    text=self.read_httpretty_content('v_search.php_c=98&s=2&e=22.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=98&s=2&e=22&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=98&s=2&e=22&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=98&s=2&e=22.html', encoding='utf-8'))
 
         self.plugin.tracker.setup(helper.real_session)
@@ -391,7 +391,7 @@ class TestLostFilmTrackerPlugin(ReadContentMixin, DbTestCase):
 
         mocker.get('https://www.lostfilm.tv/v_search.php?a=98002022',
                    text=self.read_httpretty_content('v_search.php_c=98&s=2&e=22.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=98&s=2&e=22&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=98&s=2&e=22&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=98&s=2&e=22.html', encoding='utf-8'))
         mocker.get('http://tracktor.in/td.php?s=c98s2e22q480', text='<html>HTML</html>')
 
@@ -452,7 +452,7 @@ class TestLostFilmTrackerPlugin(ReadContentMixin, DbTestCase):
                    text=self.read_httpretty_content('Series_Mr_Robot.html', encoding='utf-8'))
         mocker.get('https://www.lostfilm.tv/v_search.php?a=245002012',
                    text=self.read_httpretty_content('v_search.php_c=245&s=2&e=12.html', encoding='utf-8'))
-        mocker.get(re.compile(u'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=12&u=\d+&h=[a-z0-9]+&n=\d+'),
+        mocker.get(re.compile(r'http://retre.org/v3/(index\.php)?\?c=245&s=2&e=12&u=\d+&h=[a-z0-9]+&n=\d+'),
                    text=self.read_httpretty_content('reTre.org_v3_c=245&s=2&e=12.html', encoding='utf-8'))
         mocker.register_uri(requests_mock.GET, 'http://tracktor.in/td.php?s=c245s2e12q720', content=torrent_body,
                             headers={'content-disposition': 'attachment; filename=' + file_name})

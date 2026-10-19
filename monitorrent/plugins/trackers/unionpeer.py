@@ -68,7 +68,7 @@ def upgrade_0_to_1(operations_factory):
 class UnionpeerOrgTracker(object):
     tracker_settings = None
     tracker_domain = 'unionpeer.org'
-    _regex = re.compile(u'^/topic/(\d+)(-.*)?$')
+    _regex = re.compile(r'^/topic/(\d+)(-.*)?$')
     title_header_start = u'скачать '
     title_header_end = u" через torrent"
 

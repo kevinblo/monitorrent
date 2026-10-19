@@ -197,7 +197,7 @@ class LostFilmTrackerHelper(object):
         def repl(match):
             return match.group(0)[0:-50] + '-' * 50
 
-        return re.sub(u'http://tracktor.in/td.php\?s=([a-zA-Z0-9]|(%[0-9A-F]{2}))+',
+        return re.sub(r'http://tracktor.in/td.php\?s=([a-zA-Z0-9]|(%[0-9A-F]{2}))+',
                       repl,
                       value)
 

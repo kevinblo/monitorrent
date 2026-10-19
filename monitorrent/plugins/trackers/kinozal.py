@@ -89,9 +89,9 @@ class KinozalDateParser(object):
     def __init__(self):
         months = u'|'.join(self.months)
         relative_days = u'(?P<relative>{0}|{1})'.format(*self.relative_days.keys())
-        time_pattern = u'(?P<hours>\d{1,2}):(?P<minutes>\d{1,2})'
-        date_pattern = u'(?P<day>\d{1,2})\s+(?P<month>' + months + u')\s+(?P<year>\d{4})'
-        pattern = u'^({0}|{1})\s+в\s+{2}$'.format(date_pattern, relative_days, time_pattern)
+        time_pattern = r'(?P<hours>\d{1,2}):(?P<minutes>\d{1,2})'
+        date_pattern = r'(?P<day>\d{1,2})\s+(?P<month>' + months + r')\s+(?P<year>\d{4})'
+        pattern = r'^({0}|{1})\s+в\s+{2}$'.format(date_pattern, relative_days, time_pattern)
         self.time_parse_re = re.compile(pattern, re.UNICODE | re.IGNORECASE)
 
     def parse(self, date_string):
@@ -123,7 +123,7 @@ class KinozalTracker(object):
     login_url = "http://kinozal.tv/takelogin.php"
     profile_page = "http://kinozal.tv/inbox.php"
     url_regex = re.compile(six.text_type(r'^https?://kinozal\.tv/details\.php\?id=(\d+)$'))
-    last_update_text_re = re.compile(u'^Торрент-файл обновлен\s+(.*)$', re.UNICODE | re.IGNORECASE)
+    last_update_text_re = re.compile(r'^Торрент-файл обновлен\s+(.*)$', re.UNICODE | re.IGNORECASE)
     date_parser = KinozalDateParser()
 
     def __init__(self, c_uid=None, c_pass=None):

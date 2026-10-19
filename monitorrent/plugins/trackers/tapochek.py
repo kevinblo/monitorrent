@@ -47,8 +47,8 @@ class TapochekNetTracker(object):
     tracker_settings = None
     login_url = "http://tapochek.net/login.php"
     profile_page = "http://tapochek.net/profile.php?mode=viewprofile&u={}"
-    _regex = re.compile(u'^http://w*\.*tapochek.net/viewtopic.php\?t=(\d+)(/.*)?$')
-    uid_regex = re.compile(u'.*;i:(\d*).*')
+    _regex = re.compile(r'^http://w*\.*tapochek.net/viewtopic.php\?t=(\d+)(/.*)?$')
+    uid_regex = re.compile(r'.*;i:(\d*).*')
     title_header = u':: tapochek.net'
 
     def __init__(self, uid=None, bb_data=None):
