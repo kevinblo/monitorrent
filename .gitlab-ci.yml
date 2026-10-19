@@ -1,0 +1,117 @@
+stages:
+  - test
+  - build
+
+variables:
+  # Same versions as the Dockerfile: tests must run on the interpreter the image ships.
+  PYTHON_VERSION: "3.15"
+  REGISTRY: gitlab.zanket.com:5050
+  IMAGE: gitlab.zanket.com:5050/zanket/monitorrent
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PIP_ROOT_USER_ACTION: ignore
+
+default:
+  interruptible: true
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+# Image is published only from the long-lived branches and release tags.
+# Branches are named explicitly, not via $CI_DEFAULT_BRANCH: the default branch
+# is `develop`, so a `== $CI_DEFAULT_BRANCH` check would never match `master`.
+.rules:publish:
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == "master"
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+.python:
+  image: python:${PYTHON_VERSION}-slim
+  cache:
+    key:
+      files:
+        - requirements.txt
+        - requirements-dev.txt
+    paths:
+      - .pip-cache/
+    policy: pull-push
+  before_script:
+    - pip install --cache-dir "$PIP_CACHE_DIR" -r requirements-dev.txt
+
+# Version lives in two places (package.json drives the frontend build and the zip
+# name, monitorrent/__init__.py drives the new-version checker). On a tag both must
+# equal the tag, otherwise the published `:<tag>` image reports another version.
+version:check:
+  stage: test
+  image: python:${PYTHON_VERSION}-slim
+  needs: []
+  script:
+    - |
+      PKG=$(python -c "import json; print(json.load(open('package.json'))['version'])")
+      PY=$(python -c "import monitorrent; print(monitorrent.__version__)")
+      echo "package.json=$PKG monitorrent.__version__=$PY tag=${CI_COMMIT_TAG:-<none>}"
+      if [ "$PKG" != "$PY" ]; then echo "version mismatch"; exit 1; fi
+      if [ -n "${CI_COMMIT_TAG:-}" ] && [ "$CI_COMMIT_TAG" != "$PKG" ]; then echo "tag != version"; exit 1; fi
+
+# Known-broken tests (stale tracker cassettes) are xfail via tests/known_failures.txt,
+# so any other failure is a regression and blocks the image build.
+python:test:
+  extends: .python
+  stage: test
+  script:
+    - python -m pytest -q -p no:cacheprovider --cov=monitorrent --cov-report=term --junitxml=report.xml tests
+  coverage: '/^TOTAL.+?(\d+(?:\.\d+)?%)$/'
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+
+# Advisory (allow_failure): the pinned legacy stack (SQLAlchemy 1.3, itsdangerous 1.x)
+# has known advisories; a fresh transitive CVE must not block unrelated deploys.
+python:audit:
+  extends: .python
+  stage: test
+  allow_failure: true
+  script:
+    - pip install --cache-dir "$PIP_CACHE_DIR" pip-audit
+    - pip-audit -r requirements.txt
+
+docker:build:
+  stage: build
+  image: docker:27
+  needs:
+    - job: version:check
+    - job: python:test
+  variables:
+    DOCKER_HOST: unix:///var/run/docker.sock
+  before_script:
+    - echo "${DOCKER_REGISTRY_PASS}" | docker login "${REGISTRY}" -u "${DOCKER_REGISTRY_USER}" --password-stdin
+  script:
+    - |
+      # Floating tags: release tag -> `:<tag>`, master -> `:master` + `:latest`,
+      # develop -> `:develop`. `:<short sha>` is always pushed for rollback.
+      TAGS=""
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        TAGS="$CI_COMMIT_TAG"
+      elif [ "${CI_COMMIT_BRANCH:-}" = "master" ]; then
+        TAGS="master latest"
+      elif [ "${CI_COMMIT_BRANCH:-}" = "develop" ]; then
+        TAGS="develop"
+      fi
+      echo "branch='${CI_COMMIT_BRANCH:-}' git-tag='${CI_COMMIT_TAG:-}' -> image tags='$CI_COMMIT_SHORT_SHA ${TAGS}'"
+      ARGS="-t $IMAGE:$CI_COMMIT_SHORT_SHA"
+      for T in $TAGS; do ARGS="$ARGS -t $IMAGE:$T"; done
+      # shellcheck disable=SC2086
+      docker build --pull \
+        --label "org.opencontainers.image.revision=${CI_COMMIT_SHA}" \
+        --label "org.opencontainers.image.version=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}" \
+        --label "org.opencontainers.image.source=${CI_PROJECT_URL}" \
+        $ARGS -f Dockerfile .
+      docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+      for T in $TAGS; do docker push "$IMAGE:$T"; done
+  rules: !reference [.rules:publish, rules]

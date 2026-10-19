@@ -1,10 +1,6 @@
 # monitorrent
 
 ![awesome](https://img.shields.io/badge/Awesome-Yes-brightgreen.svg)
-[![Build Status](https://travis-ci.org/werwolfby/monitorrent.svg?branch=develop)](https://travis-ci.org/werwolfby/monitorrent)
-[![Build status](https://ci.appveyor.com/api/projects/status/emt2y0jcya73lxj3?svg=true)](https://ci.appveyor.com/project/werwolfby/monitorrent)
-[![Coverage Status](https://coveralls.io/repos/werwolfby/monitorrent/badge.svg?branch=develop&service=github)](https://coveralls.io/github/werwolfby/monitorrent?branch=develop)
-[![codecov.io](https://codecov.io/github/werwolfby/monitorrent/coverage.svg?branch=develop)](https://codecov.io/github/werwolfby/monitorrent?branch=develop)
 
 Join discussion at:
 
@@ -152,6 +148,31 @@ Notes for maintainers (non-obvious, cost time during the 1.5.0 upgrade):
   supporting SQLAlchemy 1.3), `itsdangerous==1.1.0` (2.x removed `JSONWebSignatureSerializer` used for the
   auth cookie). `SQLAlchemy-Enum34` was dropped: built-in `sqlalchemy.Enum(Status)` stores by name, the same
   as `EnumType(by_name=True)`, so the DB schema and data are unchanged.
+
+## CI
+
+GitLab CI (`.gitlab-ci.yml`), modelled on the other zanket projects (extmoney, reg.zanket.com).
+Travis and AppVeyor configs were removed; AppVeyor was the only builder of the Windows installer.
+
+| Job | Stage | When | What |
+|-----|-------|------|------|
+| `version:check` | test | always | `package.json` version == `monitorrent.__version__`; on a tag both == tag |
+| `python:test` | test | always | pytest + coverage + JUnit report; blocking (see known failures above) |
+| `python:audit` | test | always | `pip-audit -r requirements.txt`, advisory (`allow_failure`) |
+| `docker:build` | build | `develop`, `master`, tags | builds `Dockerfile`, pushes to `gitlab.zanket.com:5050/zanket/monitorrent` |
+
+Image tags: always `:<short sha>` (for rollback); release tag `X.Y.Z` -> `:X.Y.Z`; `master` -> `:master` and
+`:latest`; `develop` -> `:develop`. Branch names are explicit in the rules: the default branch is `develop`,
+so a `$CI_DEFAULT_BRANCH` check would never match `master`.
+
+Requirements on the GitLab side: the runner must expose the host Docker socket
+(`DOCKER_HOST=unix:///var/run/docker.sock`, same runner as extmoney) and the project needs CI variables
+`DOCKER_REGISTRY_USER` / `DOCKER_REGISTRY_PASS` (masked) with push access to the registry.
+The repo `origin` is still GitHub: push it to `gitlab.zanket.com/zanket/monitorrent` (or change `IMAGE`
+in `.gitlab-ci.yml` if the project lives elsewhere).
+
+Release: bump the version in **both** `package.json` and `monitorrent/__init__.py`, merge to `master`,
+tag `X.Y.Z` (no `v` prefix: the new-version checker and `version:check` compare it verbatim).
 
 ### Command Line Interface
 
