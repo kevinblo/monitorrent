@@ -6,7 +6,7 @@ variables:
   # Same versions as the Dockerfile: tests must run on the interpreter the image ships.
   PYTHON_VERSION: "3.15"
   REGISTRY: gitlab.zanket.com:5050
-  IMAGE: gitlab.zanket.com:5050/zanket/monitorrent
+  IMAGE: gitlab.zanket.com:5050/kevin/monitorrent
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PIP_ROOT_USER_ACTION: ignore

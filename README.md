@@ -45,7 +45,7 @@ This app can watch for torrent updates
 ### Docker
 
 Image is built by GitLab CI and published to the private registry
-`gitlab.zanket.com:5050/zanket/monitorrent` (see [CI](#ci)). It is built for the runner architecture (amd64).
+`gitlab.zanket.com:5050/kevin/monitorrent` (see [CI](#ci)). It is built for the runner architecture (amd64).
 
 Base images: `python:3.15-slim-trixie` (runtime, with Playwright Firefox for Cloudflare challenges),
 `node:26-trixie-slim` (frontend build stage), `debian:trixie-slim` (fonts download stage).
@@ -66,7 +66,7 @@ touch /path/to/monitorrent.db
 docker run -d \
     --name monitorrent \
     -p 6687:6687 \
-    -v /path/to/monitorrent.db:/var/www/monitorrent/monitorrent.db gitlab.zanket.com:5050/zanket/monitorrent:latest
+    -v /path/to/monitorrent.db:/var/www/monitorrent/monitorrent.db gitlab.zanket.com:5050/kevin/monitorrent:latest
 ```
 
 Where `/path/to/monitorrent.db` is path to stored monitorrent database file (it has to be absolute or use `pwd` macros in docker command).
@@ -160,7 +160,7 @@ Travis and AppVeyor configs were removed; AppVeyor was the only builder of the W
 | `version:check` | test | always | `package.json` version == `monitorrent.__version__`; on a tag both == tag |
 | `python:test` | test | always | pytest + coverage + JUnit report; blocking (see known failures above) |
 | `python:audit` | test | always | `pip-audit -r requirements.txt`, advisory (`allow_failure`) |
-| `docker:build` | build | `develop`, `master`, tags | builds `Dockerfile`, pushes to `gitlab.zanket.com:5050/zanket/monitorrent` |
+| `docker:build` | build | `develop`, `master`, tags | builds `Dockerfile`, pushes to `gitlab.zanket.com:5050/kevin/monitorrent` |
 
 Image tags: always `:<short sha>` (for rollback); release tag `X.Y.Z` -> `:X.Y.Z`; `master` -> `:master` and
 `:latest`; `develop` -> `:develop`. Branch names are explicit in the rules: the default branch is `develop`,
@@ -169,8 +169,8 @@ so a `$CI_DEFAULT_BRANCH` check would never match `master`.
 Requirements on the GitLab side: the runner must expose the host Docker socket
 (`DOCKER_HOST=unix:///var/run/docker.sock`, same runner as extmoney) and the project needs CI variables
 `DOCKER_REGISTRY_USER` / `DOCKER_REGISTRY_PASS` (masked) with push access to the registry.
-The repo `origin` is still GitHub: push it to `gitlab.zanket.com/zanket/monitorrent` (or change `IMAGE`
-in `.gitlab-ci.yml` if the project lives elsewhere).
+The project lives at `gitlab.zanket.com/kevin/monitorrent`; `IMAGE` in `.gitlab-ci.yml` is spelled out
+(not `$CI_REGISTRY_IMAGE`, same as extmoney), so change it if the project moves.
 
 Release: bump the version in **both** `package.json` and `monitorrent/__init__.py`, merge to `master`,
 tag `X.Y.Z` (no `v` prefix: the new-version checker and `version:check` compare it verbatim).
