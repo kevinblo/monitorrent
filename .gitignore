@@ -129,4 +129,5 @@ nssm.exe
 assets/style.css
 report.html
 /venv/
-/out/.pip-cache/
+/out/
+.pip-cache/
