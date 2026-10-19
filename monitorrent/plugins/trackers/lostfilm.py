@@ -457,8 +457,9 @@ class LostFilmTVTracker(object):
     tracker_settings = None
     _season_title_info = re.compile(r'^(?P<season>\d+)(\.(?P<season_fraction>\d+))?\s+сезон' +
                                     r'(\s+((\d+)-)?(?P<episode>\d+)\s+серия)?$')
-    _follow_show_re = re.compile(r'^FollowSerial\((?P<cat>\d+)\)$', re.UNICODE)
-    _play_episode_re = re.compile(r"^PlayEpisode\('(?P<cat>\d{1,3})\s*(?P<season>\d{3})\s*(?P<episode>\d{3})'\)$",
+    # current pages pass a second flag: FollowSerial(713, false), older ones only the id
+    _follow_show_re = re.compile(r'^FollowSerial\((?P<cat>\d+)(\s*,\s*\w+)?\)$', re.UNICODE)
+    _play_episode_re = re.compile(r"^PlayEpisode\('(?P<cat>\d+?)\s*(?P<season>\d{3})\s*(?P<episode>\d{3})'\)$",
                                   re.UNICODE)
     playwright_timeout = 30000
 

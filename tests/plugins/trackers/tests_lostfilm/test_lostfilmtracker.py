@@ -362,6 +362,19 @@ class TestLostFilmTracker(ReadContentMixin):
     def test_parse_season_info(self, info, result):
         assert self.tracker._parse_season_info(info) == result
 
+    @pytest.mark.parametrize('onclick', ['FollowSerial(713)', 'FollowSerial(713, false)', 'FollowSerial(713,true)'])
+    def test_follow_show_re(self, onclick):
+        assert LostFilmTVTracker._follow_show_re.match(onclick).group('cat') == '713'
+
+    @pytest.mark.parametrize('onclick,result', [
+        ("PlayEpisode('713004001')", ('713', '004', '001')),
+        ("PlayEpisode('160 004 022')", ('160', '004', '022')),
+        ("PlayEpisode('1234001010')", ('1234', '001', '010')),
+    ])
+    def test_play_episode_re(self, onclick, result):
+        match = LostFilmTVTracker._play_episode_re.match(onclick)
+        assert (match.group('cat'), match.group('season'), match.group('episode')) == result
+
     @helper.use_vcr()
     def test_download_info(self):
         url = 'http://www.lostfilm.tv/series/Grimm/seasons'
