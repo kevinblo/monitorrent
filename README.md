@@ -79,7 +79,8 @@ Will back in `> 1.2.1` version.
 Requirements:
   - Python 3.10+ (the Docker image and CI use 3.15) and pip
 
-Download latest build: https://github.com/werwolfby/monitorrent/releases/download/1.2.0/monitorrent-1.2.0.zip
+Build the release zip (`monitorrent-1.5.0.zip`): `docker build --target export -o out .`
+(upstream builds up to 1.2.0 are at https://github.com/werwolfby/monitorrent/releases).
 Extract into **monitorent** folder
  * pip install -r requirements.txt
  * playwright --with-deps install firefox
