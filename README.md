@@ -171,6 +171,10 @@ Requirements on the GitLab side: the runner must expose the host Docker socket
 `DOCKER_REGISTRY_USER` / `DOCKER_REGISTRY_PASS` (masked) with push access to the registry.
 The project lives at `gitlab.zanket.com/kevin/monitorrent`; `IMAGE` in `.gitlab-ci.yml` is spelled out
 (not `$CI_REGISTRY_IMAGE`, same as extmoney), so change it if the project moves.
+`DOCKER_REGISTRY_USER` / `DOCKER_REGISTRY_PASS` are instance-level variables: the project settings page
+does not list them, they show up only inside jobs.
+Jobs upload no artifacts (no junit report): artifact upload on gitlab.zanket.com answers 404 and turns a
+green job red. Coverage is still shown, GitLab parses it from the job log.
 
 Release: bump the version in **both** `package.json` and `monitorrent/__init__.py`, merge to `master`,
 tag `X.Y.Z` (no `v` prefix: the new-version checker and `version:check` compare it verbatim).
