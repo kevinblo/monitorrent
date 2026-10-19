@@ -3,6 +3,7 @@ import pytest
 import six
 import json
 import requests_mock
+from mock import patch
 from monitorrent.plugins.trackers import TrackerSettings
 from monitorrent.plugins.trackers.lostfilm import LostFilmQuality, LostFilmTVTracker, LostFilmTVLoginFailedException
 from monitorrent.plugins.trackers.lostfilm import SpecialSeasons, LostFilmEpisode, LostFilmSeason, LostFilmShow
@@ -405,6 +406,27 @@ class TestLostFilmTracker(ReadContentMixin):
         tracker = LostFilmTVTracker(helper.real_session)
         tracker.tracker_settings = self.tracker_settings
         assert tracker.get_download_info(url, 2, 4, 9) is None
+
+    def test_download_info_relative_urls(self):
+        url = 'https://www.lostfilm.tv/series/Tulsa_King/seasons'
+        tracker = LostFilmTVTracker(session='session')
+        tracker.tracker_settings = self.tracker_settings
+        download_page = (u'<div class="inner-box--item"><div class="inner-box--label">1080</div>'
+                         u'<a href="/td.php?s=1080">download</a></div>'
+                         u'<div class="inner-box--item"><div class="inner-box--label">SD</div>'
+                         u'<a href="https://n.tracktor.site/td.php?s=sd">download</a></div>')
+        with requests_mock.Mocker() as mocker, \
+                patch.object(tracker, '_update_headers_and_cookies'):
+            mocker.get('https://www.lostfilm.tv/v_search.php?a=713004001',
+                       text=u'<html><head><meta charset="utf-8">'
+                            u'<meta http-equiv="refresh" content="0; url=/V/?c=713&s=4&e=1&h=hash"></head></html>')
+            mocker.get('https://www.lostfilm.tv/V/?c=713&s=4&e=1&h=hash', text=download_page)
+
+            downloads = tracker.get_download_info(url, 713, 4, 1)
+
+        assert [d.quality for d in downloads] == [LostFilmQuality.FullHD, LostFilmQuality.SD]
+        assert [d.download_url for d in downloads] == ['https://www.lostfilm.tv/td.php?s=1080',
+                                                       'https://n.tracktor.site/td.php?s=sd']
 
     def test_httpretty_login_success(self):
         with requests_mock.Mocker() as mocker:

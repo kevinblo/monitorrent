@@ -20,6 +20,7 @@ from monitorrent.plugins.trackers import TrackerPluginBase, WithCredentialsMixin
     extract_cloudflare_credentials_and_headers
 from monitorrent.plugins.clients import TopicSettings
 import html
+from urllib.parse import urljoin
 
 PLUGIN_NAME = 'lostfilm.tv'
 
@@ -461,6 +462,8 @@ class LostFilmTVTracker(object):
     _follow_show_re = re.compile(r'^FollowSerial\((?P<cat>\d+)(\s*,\s*\w+)?\)$', re.UNICODE)
     _play_episode_re = re.compile(r"^PlayEpisode\('(?P<cat>\d+?)\s*(?P<season>\d{3})\s*(?P<episode>\d{3})'\)$",
                                   re.UNICODE)
+    _refresh_re = re.compile(r'^refresh$', re.IGNORECASE)
+    _refresh_url_re = re.compile(r'url\s*=\s*[\'"]?(?P<url>[^\'"\s]+)', re.IGNORECASE)
     playwright_timeout = 30000
 
     login_url = "https://login1.bogi.ru/login.php?referer=https%3A%2F%2Fwww.lostfilm.tv%2F"
@@ -594,7 +597,7 @@ class LostFilmTVTracker(object):
 
         def parse_download(table):
             quality = table.find('div', class_="inner-box--label").text.strip()
-            download_url = table.find('a').attrs['href']
+            download_url = urljoin(download_page.url, table.find('a').attrs['href'])
 
             return LostFileDownloadInfo(LostFilmQuality.parse(quality), download_url)
 
@@ -606,8 +609,9 @@ class LostFilmTVTracker(object):
                                         **self.tracker_settings.get_requests_kwargs())
 
         soup = get_soup(download_redirect.text)
-        meta_content = soup.find('meta').attrs['content']
-        download_page_url = meta_content.split(';')[1].strip()[4:]
+        meta_content = soup.find('meta', attrs={'http-equiv': self._refresh_re}).attrs['content']
+        # the refresh target used to be absolute, now it is relative: url=/V/?c=713&s=4&e=1...
+        download_page_url = urljoin(download_redirect.url, self._refresh_url_re.search(meta_content).group('url'))
 
         download_page = session.get(download_page_url, headers=self.headers, cookies=self.get_cookies(),
                                     **self.tracker_settings.get_requests_kwargs())
