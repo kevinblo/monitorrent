@@ -2,3 +2,8 @@ dist
 node_modules
 venv
 out
+.git
+.idea
+*.db
+monitorrent-*.zip
+webapp

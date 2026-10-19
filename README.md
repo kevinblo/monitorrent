@@ -48,13 +48,16 @@ This app can watch for torrent updates
 
 ### Docker
 
-Multiplatform image (`arm64` and `amd64` (`arm` is not supported anymore, until playwright will support it)):
+Image is built by GitLab CI and published to the private registry
+`gitlab.zanket.com:5050/zanket/monitorrent` (see [CI](#ci)). It is built for the runner architecture (amd64).
 
-[![Docker Pulls](https://badgen.net/docker/pulls/werwolfby/monitorrent?icon=docker&label=pulls)](https://hub.docker.com/r/werwolfby/monitorrent/)
-[![Docker Stars](https://badgen.net/docker/stars/werwolfby/monitorrent?icon=docker&label=stars)](https://hub.docker.com/r/werwolfby/monitorrent/)
-[![Docker Image Size](https://badgen.net/docker/size/werwolfby/monitorrent?icon=docker&label=image%20size)](https://hub.docker.com/r/werwolfby/monitorrent/)
+Base images: `python:3.15-slim-trixie` (runtime, with Playwright Firefox for Cloudflare challenges),
+`node:26-trixie-slim` (frontend build stage), `debian:trixie-slim` (fonts download stage).
+Ubuntu fonts are not packaged in Debian, so they are downloaded from the Ubuntu pool over https and checked
+by sha256 in the Dockerfile; bump the checksums together with the file names.
 
-[https://hub.docker.com/r/werwolfby/monitorrent/](https://hub.docker.com/r/werwolfby/monitorrent/)
+The `export` stage only holds the release zip: `docker build --target export -o out .` puts
+`monitorrent-<version>.zip` into `out/`.
 
 #### How to run docker?
 
@@ -62,16 +65,15 @@ Monitorrent expose 6687 tcp port. And has database to store all current settings
 To store this database outside of container it has to be mounted to file outside monitorrent:
 
 ```bash
+docker login gitlab.zanket.com:5050
 touch /path/to/monitorrent.db
 docker run -d \
     --name monitorrent \
     -p 6687:6687 \
-    -v /path/to/monitorrent.db:/var/www/monitorrent/monitorrent.db werwolfby/alpine-monitorrent
+    -v /path/to/monitorrent.db:/var/www/monitorrent/monitorrent.db gitlab.zanket.com:5050/zanket/monitorrent:latest
 ```
 
 Where `/path/to/monitorrent.db` is path to stored monitorrent database file (it has to be absolute or use `pwd` macros in docker command).
-
-For ARM version please use `werwolfby/armhf-alpine-monitorrent`.
 
 ### Windows Installer:
 Will back in `> 1.2.1` version.
