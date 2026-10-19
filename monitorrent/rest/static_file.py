@@ -53,7 +53,7 @@ class StaticFiles(object):
             resp.status = falcon.HTTP_NOT_MODIFIED
             return
 
-        resp.stream_len = os.path.getsize(file_path)
+        resp.content_length = os.path.getsize(file_path)
         resp.stream = open(file_path, mode='rb')
 
     @staticmethod

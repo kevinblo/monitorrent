@@ -14,7 +14,7 @@ class ExecuteLogsDetails(object):
 
     def on_get(self, req, resp, execute_id):
         if execute_id is None or not execute_id.isdigit():
-            raise falcon.HTTPBadRequest("wrong execute_id", "execute_id schould be specified and schould be int")
+            raise falcon.HTTPBadRequest(title="wrong execute_id", description="execute_id schould be specified and schould be int")
 
         execute_id = int(execute_id)
 

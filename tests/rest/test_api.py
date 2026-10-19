@@ -45,7 +45,7 @@ class MiddlewareClassResource(object):
 
     def on_get(self, req, resp):
         resp.status = falcon.HTTP_200
-        resp.body = {'status': 'ok'}
+        resp.text = {'status': 'ok'}
 
 
 @ddt

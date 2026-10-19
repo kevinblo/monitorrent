@@ -1,5 +1,5 @@
 import falcon
-from falcon.testing import TestResource as ResourceMock
+from falcon.testing import SimpleTestResource as ResourceMock
 from tests import RestTestBase
 from monitorrent.rest import no_auth, AuthMiddleware
 

@@ -72,7 +72,7 @@ class QBittorrentClientPlugin(object):
 
             client = Client(host=address, username=cred.username, password=cred.password)
             client.app_version()
-            return QBittorrentClientPlugin._decorate_post(client)
+            return client
 
     def get_settings(self):
         with DBSession() as db:
@@ -136,7 +136,7 @@ class QBittorrentClientPlugin(object):
             savepath = torrent_settings.download_dir
             auto_tmm = False
 
-        res = client.torrents_add(save_path=savepath, use_auto_torrent_management=auto_tmm, torrent_contents=[('file.torrent', torrent)])
+        res = client.torrents_add(save_path=savepath, use_auto_torrent_management=auto_tmm, torrent_files={'file.torrent': torrent})
         return res
 
     def remove_torrent(self, torrent_hash):
@@ -146,19 +146,6 @@ class QBittorrentClientPlugin(object):
 
         client.torrents_delete(hashes=[torrent_hash.lower()])
         return True
-
-    @staticmethod
-    def _decorate_post(client):
-        def _post_decorator(func):
-            def _post_wrapper(*args, **kwargs):
-                if 'torrent_contents' in kwargs:
-                    kwargs['files'] = kwargs['torrent_contents']
-                    del kwargs['torrent_contents']
-                return func(*args, **kwargs)
-            return _post_wrapper
-
-        client._post = _post_decorator(client._post)
-        return client
 
 
 register_plugin('client', 'qbittorrent', QBittorrentClientPlugin())

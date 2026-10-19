@@ -197,7 +197,7 @@ class TestLostFilmQuality(object):
 
 
 class TestLostFilmTracker(ReadContentMixin):
-    def setup(self):
+    def setup_method(self):
         self.tracker_settings = TrackerSettings(10, None)
         self.tracker = LostFilmTVTracker()
         self.tracker.tracker_settings = self.tracker_settings

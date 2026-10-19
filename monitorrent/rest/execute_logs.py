@@ -11,8 +11,8 @@ class ExecuteLogs(object):
         self.log_manager = log_manager
 
     def on_get(self, req, resp):
-        take = req.get_param_as_int('take', required=True, min=1, max=100)
-        skip = req.get_param_as_int('skip', required=False, min=0) or 0
+        take = req.get_param_as_int('take', required=True, min_value=1, max_value=100)
+        skip = req.get_param_as_int('skip', required=False, min_value=0) or 0
 
         executes, count = self.log_manager.get_log_entries(skip, take)
 

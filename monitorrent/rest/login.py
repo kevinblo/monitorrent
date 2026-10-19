@@ -20,10 +20,10 @@ class Login(object):
         """
         body = req.json
         if body is None or 'password' not in body:
-            raise falcon.HTTPBadRequest('WrongPassword', 'password is not specified')
+            raise falcon.HTTPBadRequest(title='WrongPassword', description='password is not specified')
         password = body['password']
         if password != self.settings_manager.get_password():
-            raise falcon.HTTPUnauthorized('WrongPassword', 'password is not correct', None)
+            raise falcon.HTTPUnauthorized(title='WrongPassword', description='password is not correct')
         AuthMiddleware.authenticate(resp)
 
 

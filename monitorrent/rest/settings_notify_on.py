@@ -16,16 +16,16 @@ class SettingsNotifyOn(object):
 
     def on_put(self, req, resp):
         if req.json is None or len(req.json) == 0:
-            raise falcon.HTTPBadRequest('BodyRequired', 'Expecting not empty JSON body')
+            raise falcon.HTTPBadRequest(title='BodyRequired', description='Expecting not empty JSON body')
 
         if not isinstance(req.json, list) or any([not isinstance(i, six.text_type) for i in req.json]):
-            raise falcon.HTTPBadRequest('ArrayOfStringExpected', 'Expecting list of string values')
+            raise falcon.HTTPBadRequest(title='ArrayOfStringExpected', description='Expecting list of string values')
 
         existing_levels = self.settings_manager.get_existing_external_notifications_levels()
         unknown_levels = [l for l in req.json if l not in existing_levels]
 
         if len(unknown_levels) > 0:
-            raise falcon.HTTPBadRequest('UnknownLevels', '{0} are unknow levels'.format(unknown_levels))
+            raise falcon.HTTPBadRequest(title='UnknownLevels', description='{0} are unknow levels'.format(unknown_levels))
 
         self.settings_manager.set_external_notifications_levels(req.json)
 

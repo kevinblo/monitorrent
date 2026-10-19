@@ -23,19 +23,19 @@ class SettingsNewVersionChecker(object):
 
     def on_patch(self, req, resp):
         if req.json is None or len(req.json) == 0:
-            raise falcon.HTTPBadRequest('BodyRequired', 'Expecting not empty JSON body')
+            raise falcon.HTTPBadRequest(title='BodyRequired', description='Expecting not empty JSON body')
 
         include_prerelease = req.json.get('include_prerelease')
         if include_prerelease is not None and not isinstance(include_prerelease, bool):
-            raise falcon.HTTPBadRequest('WrongValue', '"include_prerelease" have to be bool')
+            raise falcon.HTTPBadRequest(title='WrongValue', description='"include_prerelease" have to be bool')
 
         enabled = req.json.get('enabled')
         if enabled is not None and not isinstance(enabled, bool):
-            raise falcon.HTTPBadRequest('WrongValue', '"enabled" have to be bool')
+            raise falcon.HTTPBadRequest(title='WrongValue', description='"enabled" have to be bool')
 
         check_interval = req.json.get('interval')
         if check_interval is not None and not isinstance(check_interval, int):
-            raise falcon.HTTPBadRequest('WrongValue', '"interval" have to be int')
+            raise falcon.HTTPBadRequest(title='WrongValue', description='"interval" have to be int')
 
         if include_prerelease is not None:
             if self.settings_manager.get_new_version_check_include_prerelease() != include_prerelease:

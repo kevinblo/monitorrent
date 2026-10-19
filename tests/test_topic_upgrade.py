@@ -2,8 +2,7 @@ import pytz
 from monitorrent.db import UTCDateTime
 from monitorrent.plugins import upgrade, get_current_version
 from monitorrent.plugins.status import Status
-from sqlalchemy import Column, Integer, String, Boolean, MetaData, Table
-from sqlalchemy_enum34 import EnumType
+from sqlalchemy import Column, Integer, String, Boolean, MetaData, Table, Enum
 from sqlalchemy.orm import Session, sessionmaker, scoped_session
 from datetime import datetime
 from tests import UpgradeTestCase
@@ -24,7 +23,7 @@ class TopicUpgradeTest(UpgradeTestCase):
                    Column('url', String, nullable=False, unique=True),
                    Column('last_update', UTCDateTime, nullable=True),
                    Column('type', String),
-                   Column('status', EnumType(Status, by_name=True), nullable=False, server_default=Status.Ok.__str__()))
+                   Column('status', Enum(Status), nullable=False, server_default=Status.Ok.__str__()))
     m2 = MetaData()
     Topic2 = Table("topics", m2,
                    Column('id', Integer, primary_key=True),
@@ -32,7 +31,7 @@ class TopicUpgradeTest(UpgradeTestCase):
                    Column('url', String, nullable=False, unique=True),
                    Column('last_update', UTCDateTime, nullable=True),
                    Column('type', String),
-                   Column('status', EnumType(Status, by_name=True), nullable=False, server_default=Status.Ok.__str__()),
+                   Column('status', Enum(Status), nullable=False, server_default=Status.Ok.__str__()),
                    Column('paused', Boolean, nullable=False, server_default='0'))
     m3 = MetaData()
     Topic3 = Table("topics", m3,
@@ -41,7 +40,7 @@ class TopicUpgradeTest(UpgradeTestCase):
                    Column('url', String, nullable=False, unique=True),
                    Column('last_update', UTCDateTime, nullable=True),
                    Column('type', String),
-                   Column('status', EnumType(Status, by_name=True), nullable=False, server_default=Status.Ok.__str__()),
+                   Column('status', Enum(Status), nullable=False, server_default=Status.Ok.__str__()),
                    Column('paused', Boolean, nullable=False, server_default='0'),
                    Column('download_dir', String, nullable=True, server_default=None))
     versions = [

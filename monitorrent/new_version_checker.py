@@ -65,9 +65,9 @@ class NewVersionChecker(object):
     def execute(self):
         latest_release = self.get_latest_release()
         monitorrent_version = monitorrent.__version__
-        if semver.compare(latest_release, monitorrent_version) > 0:
+        if semver.Version.parse(latest_release).compare(monitorrent_version) > 0:
             self.new_version_url = self.tagged_release_url.format(latest_release)
-            if self.notified_version is None or semver.compare(latest_release, self.notified_version) > 0:
+            if self.notified_version is None or semver.Version.parse(latest_release).compare(self.notified_version) > 0:
                 try:
                     with self.notifier_manager.execute() as notifier:
                         notifier.notify("New version {0} is available for download: {1}"
@@ -91,10 +91,10 @@ class NewVersionChecker(object):
 
             # latest version of semver can't parse 0 per-release version (ex: 1.0.0-rc.0)
             try:
-                semver.parse(version)
+                semver.Version.parse(version)
             except ValueError:
                 continue
 
-            if latest_version is None or semver.compare(version, latest_version) > 0:
+            if latest_version is None or semver.Version.parse(version).compare(latest_version) > 0:
                 latest_version = version
         return latest_version

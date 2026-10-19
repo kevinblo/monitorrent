@@ -79,7 +79,7 @@ Will back in `> 1.2.1` version.
 ### Manual Install
 
 Requirements:
-  - Python 3.x and pip
+  - Python 3.10+ (the Docker image and CI use 3.15) and pip
 
 Download latest build: https://github.com/werwolfby/monitorrent/releases/download/1.2.0/monitorrent-1.2.0.zip
 Extract into **monitorent** folder
@@ -94,16 +94,10 @@ http://localhost:6687
 
 Default password is **monitorrent**. Don't forget to change in settings tab or disable authentication at all
 
-#### Note for python 2.7
-
-Monitorrent can run on Python 2.7, but because of unicode processing in it, [there are](https://github.com/werwolfby/monitorrent/issues?utf8=%E2%9C%93&q=is%3Aissue%20label%3A%22python%202%22%20label%3A%22wontfix%22%20) plenty of issues with russian symbols in urls, pathes and credentials. Some of this issues are part of libraries that Monitorrent uses, so it can't be fixed on our side.
-
-We will continue to support main functionallity on Python 2.7, but 'ascii' encoding issues will not be fixed in most cases.
-
 ### Manual Install from sources (development mode)
 
 Requirements:
- - Python 2.7 or 3.x, and pip
+ - Python 3.10+ and pip
  - NodeJS 4.x
 
 Download this repo:
@@ -123,6 +117,32 @@ Open in browser
 http://localhost:6687
 
 Default password is **monitorrent**. Don't forget to change in settings tab or disable authentication at all
+
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q tests
+```
+
+Notes for maintainers (non-obvious, cost time during the 1.5.0 upgrade):
+
+- `tests/known_failures.txt` lists tests that were already broken before 1.5.0 (stale VCR cassettes and
+  mocks for tracker pages that changed since recording; re-recording needs live tracker accounts).
+  `tests/conftest.py` marks them `xfail(strict=False)`, so **any other failure is a regression** and fails CI.
+  Remove a line once its test is fixed.
+- Cassettes store raw gzip bodies. Under urllib3 2.x the vcrpy stub is not decoded and urllib3 enforces the
+  recorded (compressed) `Content-Length`, so `tests/__init__.py` decodes bodies when the stub is built.
+  It must stay at stub level: tracker test helpers (`*_helper.py`) unzip/re-zip bodies in cassette hooks.
+- REST layer runs on falcon 4. `create_api()` restores falcon 1.4 request defaults
+  (`strip_url_path_trailing_slash`, `auto_parse_qs_csv`, `keep_blank_qs_values=False`) that the frontend
+  relies on; removing them silently changes URL and query-string parsing. `HTTPError` arguments are keyword-only.
+- `falcon.testing.TestBase` no longer exists; `tests/__init__.py` has a port with the same
+  `srmock` / `simulate_request` contract used by all REST tests.
+- Pinned on purpose: `SQLAlchemy==1.3.24` (2.x is a rewrite of the data layer), `alembic==1.13.3` (last line
+  supporting SQLAlchemy 1.3), `itsdangerous==1.1.0` (2.x removed `JSONWebSignatureSerializer` used for the
+  auth cookie). `SQLAlchemy-Enum34` was dropped: built-in `sqlalchemy.Enum(Status)` stores by name, the same
+  as `EnumType(by_name=True)`, so the DB schema and data are unchanged.
 
 ### Command Line Interface
 

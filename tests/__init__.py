@@ -5,9 +5,11 @@ import abc
 import os
 import vcr
 import vcr.cassette
+import vcr.stubs
 import functools
 import inspect
 import codecs
+import zlib
 from unittest import TestCase
 from mock import Mock
 from sqlalchemy import Table, MetaData
@@ -16,12 +18,51 @@ from monitorrent.db import init_db_engine, create_db, close_db, DBSession, get_e
 from monitorrent.upgrade_manager import call_ugprades, MonitorrentOperations, MigrationContext
 from monitorrent.plugins.trackers import Topic
 from monitorrent.rest import create_api, AuthMiddleware
-from falcon.testing import TestBase
+import itertools
+from falcon.testing import create_environ, StartResponseMock
 from future.utils import with_metaclass
 
 tests_dir = os.path.dirname(os.path.realpath(__file__))
 httpretty_dir = os.path.join(tests_dir, 'httprety')
 cassette_library_dir = os.path.join(tests_dir, "cassettes")
+
+
+
+def _decode_recorded_response(response):
+    """
+    Cassettes were recorded with raw gzip/deflate bodies. vcrpy's response stub
+    is not decoded by urllib3 2.x, so the app got compressed bytes (and urllib3 2
+    also enforces the recorded Content-Length). Decode the body right before the
+    stub is built - after cassette hooks, which expect the compressed body - and
+    fix the headers, so replay looks like an uncompressed response.
+    """
+    headers = response.get('headers') or {}
+    encoding_keys = [k for k in headers if k.lower() == 'content-encoding']
+    if not encoding_keys:
+        return response
+    data = response['body']['string']
+    encoding = headers[encoding_keys[0]][0].lower()
+    if not data or encoding not in ('gzip', 'deflate'):
+        return response
+    try:
+        data = zlib.decompress(data, 16 + zlib.MAX_WBITS if encoding == 'gzip' else zlib.MAX_WBITS)
+    except zlib.error:
+        # body was stored already decoded
+        return response
+    headers = {k: v for k, v in headers.items() if k.lower() not in ('content-encoding', 'content-length')}
+    headers['content-length'] = [str(len(data))]
+    return dict(response, headers=headers, body=dict(response['body'], string=data))
+
+
+_vcr_response_init = vcr.stubs.VCRHTTPResponse.__init__
+
+
+def _vcr_response_init_decoded(self, recorded_response, *args, **kwargs):
+    _vcr_response_init(self, _decode_recorded_response(recorded_response), *args, **kwargs)
+
+
+vcr.stubs.VCRHTTPResponse.__init__ = _vcr_response_init_decoded
+
 
 test_vcr = vcr.VCR(
     cassette_library_dir=cassette_library_dir,
@@ -186,6 +227,33 @@ class UpgradeTestCase(with_metaclass(TestGetCurrentVersionMeta, DbTestCase)):
 
         for table in self.versions[-1]:
             self.assertTable(table)
+
+
+class TestBase(TestCase):
+    """
+    Port of falcon.testing.TestBase that was removed in falcon 2.0:
+    the rest tests rely on its srmock / simulate_request / test_route contract
+    """
+
+    def setUp(self):
+        super(TestBase, self).setUp()
+        self._id = itertools.count(0)
+        self.srmock = StartResponseMock()
+        self.test_route = '/{0}'.format(next(self._id))
+
+    def simulate_request(self, path, decode=None, **kwargs):
+        if not path:
+            path = '/'
+
+        result = self.api(create_environ(path=path, **kwargs), self.srmock)
+
+        if decode is not None:
+            if not result:
+                return ''
+
+            return result[0].decode(decode)
+
+        return result
 
 
 class RestTestBase(TestBase):

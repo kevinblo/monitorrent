@@ -16,11 +16,11 @@ class SettingsDeveloper(object):
 
     def on_put(self, req, resp):
         if req.json is None:
-            raise falcon.HTTPBadRequest('BodyRequired', 'Expecting not empty JSON body')
+            raise falcon.HTTPBadRequest(title='BodyRequired', description='Expecting not empty JSON body')
 
         is_developer_mode = req.json.get('is_developer_mode')
         if is_developer_mode is None or not isinstance(is_developer_mode, bool):
-            raise falcon.HTTPBadRequest('WrongValue', '"is_developer_mode" is required and have to be bool')
+            raise falcon.HTTPBadRequest(title='WrongValue', description='"is_developer_mode" is required and have to be bool')
 
         self.settings_manager.set_is_developer_mode(is_developer_mode)
         resp.status = falcon.HTTP_NO_CONTENT

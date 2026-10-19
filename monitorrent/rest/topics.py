@@ -23,9 +23,9 @@ class TopicCollection(object):
             settings = body['settings']
             added = self.tracker_manager.add_topic(url, settings)
         except KeyError:
-            raise falcon.HTTPBadRequest('WrongParameters', 'Can\'t add topic')
+            raise falcon.HTTPBadRequest(title='WrongParameters', description='Can\'t add topic')
         if not added:
-            raise falcon.HTTPInternalServerError('ServerError', 'Can\'t add topic')
+            raise falcon.HTTPInternalServerError(title='ServerError', description='Can\'t add topic')
         resp.status = falcon.HTTP_201
 
 
@@ -40,7 +40,7 @@ class TopicParse(object):
         url = six.text_type(req.get_param('url', required=True))
         title = self.tracker_manager.prepare_add_topic(url)
         if not title:
-            raise falcon.HTTPBadRequest('CantParse', 'Can\'t parse url: \'{}\''.format(url))
+            raise falcon.HTTPBadRequest(title='CantParse', description='Can\'t parse url: \'{}\''.format(url))
         resp.json = title
 
 
@@ -66,7 +66,7 @@ class Topic(object):
         except KeyError as e:
             raise falcon.HTTPNotFound(title='Id {0} not found'.format(id), description=str(e))
         if not updated:
-            raise falcon.HTTPInternalServerError('ServerError', 'Can\'t update topic {}'.format(id))
+            raise falcon.HTTPInternalServerError(title='ServerError', description='Can\'t update topic {}'.format(id))
         resp.status = falcon.HTTP_204
 
     def on_delete(self, req, resp, id):
@@ -75,7 +75,7 @@ class Topic(object):
         except KeyError as e:
             raise falcon.HTTPNotFound(title='Id {0} not found'.format(id), description=str(e))
         if not deleted:
-            raise falcon.HTTPInternalServerError('ServerError', 'Can\'t delete topic {}'.format(id))
+            raise falcon.HTTPInternalServerError(title='ServerError', description='Can\'t delete topic {}'.format(id))
         resp.status = falcon.HTTP_204
 
 
@@ -93,7 +93,7 @@ class TopicResetStatus(object):
         except KeyError as e:
             raise falcon.HTTPNotFound(title='Id {0} not found'.format(id), description=str(e))
         if not updated:
-            raise falcon.HTTPInternalServerError('ServerError', 'Can\'t reset topic {} status'.format(id))
+            raise falcon.HTTPInternalServerError(title='ServerError', description='Can\'t reset topic {} status'.format(id))
         resp.status = falcon.HTTP_204
 
 
@@ -109,11 +109,11 @@ class TopicPauseState(object):
         state = req.json
         paused = state.get('paused', None)
         if not isinstance(paused, bool):
-            raise falcon.HTTPBadRequest('BadRequest', "'pause' has to exist and be bool")
+            raise falcon.HTTPBadRequest(title='BadRequest', description="'pause' has to exist and be bool")
         try:
             updated = self.tracker_manager.set_topic_paused(id, paused)
         except KeyError as e:
             raise falcon.HTTPNotFound(title='Id {0} not found'.format(id), description=str(e))
         if not updated:
-            raise falcon.HTTPInternalServerError('ServerError', 'Can\'t reset topic {} status'.format(id))
+            raise falcon.HTTPInternalServerError(title='ServerError', description='Can\'t reset topic {} status'.format(id))
         resp.status = falcon.HTTP_204

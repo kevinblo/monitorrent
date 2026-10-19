@@ -115,6 +115,9 @@ class QBittorrentPluginTest(DbTestCase):
         torrent = b'torrent'
         self.assertEqual('Ok.', plugin.add_torrent(torrent, None))
 
+        client.torrents_add.assert_called_once_with(save_path=None, use_auto_torrent_management=None,
+                                                    torrent_files={'file.torrent': torrent})
+
     @patch('monitorrent.plugins.clients.qbittorrent.Client')
     def test_add_torrent_with_settings_success(self, qbittorrent_client):
         client = qbittorrent_client.return_value
@@ -162,18 +165,3 @@ class QBittorrentPluginTest(DbTestCase):
         assert plugin.get_download_dir() == u'/mnt/media/downloads'
 
         client.app_default_save_path.assert_called_once()
-
-    def test_decorate_post_method(self):
-        client = QBittorrentPluginTest.ClassWithPostMethod()
-        client = QBittorrentClientPlugin._decorate_post(client)
-
-        (args, kwargs) = client._post(torrent_contents=[('file.torrent', b'torrent')])
-
-        assert len(args) == 0
-        assert len(kwargs) == 1
-        assert 'files' in kwargs
-        assert kwargs['files'] == [('file.torrent', b'torrent')]
-
-    class ClassWithPostMethod(object):
-        def _post(self, *args, **kwargs):
-            return (args, kwargs)

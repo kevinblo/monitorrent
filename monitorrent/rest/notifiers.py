@@ -54,7 +54,7 @@ class Notifier(object):
             raise falcon.HTTPNotFound(title='Notifier plugin \'{0}\' not found'.format(notifier), description=str(e))
         if not updated:
             log.error("Notifier plugin doesn't support settings", notifier=notifier)
-            raise falcon.HTTPBadRequest('NotSettable', 'Notifier plugin \'{0}\' doesn\'t support settings'
+            raise falcon.HTTPBadRequest(title='NotSettable', description='Notifier plugin \'{0}\' doesn\'t support settings'
                                         .format(notifier))
 
         resp.status = falcon.HTTP_NO_CONTENT
@@ -96,6 +96,6 @@ class NotifierEnabled(object):
             raise falcon.HTTPNotFound(title='Notifier plugin \'{0}\' not found'.format(notifier), description=str(e))
         if not updated:
             log.error("Notifier plugin doesn't support settings", notifier=notifier)
-            raise falcon.HTTPBadRequest('NotSettable', 'Notifier plugin \'{0}\' doesn\'t support settings'
+            raise falcon.HTTPBadRequest(title='NotSettable', description='Notifier plugin \'{0}\' doesn\'t support settings'
                                         .format(notifier))
         resp.status = falcon.HTTP_NO_CONTENT

@@ -60,13 +60,13 @@ class JSONTranslator(object):
             req.json = json.loads(body.decode('utf-8'))
 
         except (ValueError, UnicodeDecodeError):
-            raise falcon.HTTPBadRequest('Malformed JSON',
-                                        'Could not decode the request body. The '
+            raise falcon.HTTPBadRequest(title='Malformed JSON',
+                                        description='Could not decode the request body. The '
                                         'JSON was incorrect or not encoded as '
                                         'UTF-8.')
 
     # pylint: disable=W0613
-    def process_response(self, req, resp, resource):
+    def process_response(self, req, resp, resource, req_succeeded):
         """
         set body from json property on response
 
@@ -76,7 +76,7 @@ class JSONTranslator(object):
         if resp.json is None:
             return
 
-        resp.body = json.dumps(resp.json, cls=MonitorrentJSONEncoder, ensure_ascii=False)
+        resp.text = json.dumps(resp.json, cls=MonitorrentJSONEncoder, ensure_ascii=False)
 
 
 # noinspection PyMethodMayBeStatic,PyMethodMayBeStatic,PyUnusedLocal
@@ -100,7 +100,7 @@ class AuthMiddleware(object):
             return
 
         if not self.validate_auth(req):
-            raise falcon.HTTPUnauthorized('Authentication required', 'AuthCookie is not specified', None)
+            raise falcon.HTTPUnauthorized(title='Authentication required', description='AuthCookie is not specified')
 
     @classmethod
     def validate_auth(cls, req):
@@ -153,4 +153,9 @@ def create_api(disable_auth=False):
     middleware.append(JSONTranslator())
     if not disable_auth:
         middleware.append(AuthMiddleware())
-    return falcon.API(request_type=MonitorrentRequest, response_type=MonitorrentResponse, middleware=middleware)
+    app = falcon.App(request_type=MonitorrentRequest, response_type=MonitorrentResponse, middleware=middleware)
+    # falcon 1.4 defaults: the frontend and tests rely on them, falcon >= 2 changed every one of these
+    app.req_options.strip_url_path_trailing_slash = True
+    app.req_options.auto_parse_qs_csv = True
+    app.req_options.keep_blank_qs_values = False
+    return app

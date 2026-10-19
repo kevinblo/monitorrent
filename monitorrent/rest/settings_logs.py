@@ -17,11 +17,11 @@ class SettingsLogs(object):
 
     def on_put(self, req, resp):
         if req.json is None:
-            raise falcon.HTTPBadRequest('BodyRequired', 'Expecting not empty JSON body')
+            raise falcon.HTTPBadRequest(title='BodyRequired', description='Expecting not empty JSON body')
 
         interval = req.json.get('interval')
         if interval is None or not isinstance(interval, six.integer_types):
-            raise falcon.HTTPBadRequest('WrongValue', '"interval" is required and have to be int')
+            raise falcon.HTTPBadRequest(title='WrongValue', description='"interval" is required and have to be int')
 
         self.settings_manager.remove_logs_interval = interval
         resp.status = falcon.HTTP_NO_CONTENT

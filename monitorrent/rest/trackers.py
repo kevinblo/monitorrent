@@ -51,7 +51,7 @@ class Tracker(object):
         except KeyError as e:
             raise falcon.HTTPNotFound(title='Tracker plugin \'{0}\' not found'.format(tracker), description=str(e))
         if not updated:
-            raise falcon.HTTPBadRequest('NotSettable', 'Tracker plugin \'{0}\' doesn\'t support settings'
+            raise falcon.HTTPBadRequest(title='NotSettable', description='Tracker plugin \'{0}\' doesn\'t support settings'
                                         .format(tracker))
         resp.status = falcon.HTTP_NO_CONTENT
 

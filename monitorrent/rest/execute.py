@@ -51,8 +51,8 @@ class ExecuteCall(object):
             req.get_param_as_list('statuses', transform=Status.parse, store=params)
             req.get_param('tracker', store=params)
             if len(params) > 1:
-                raise falcon.HTTPBadRequest("wrong params count",
-                                            'Only one of params are supported: ids, statuses or tracker, ' +
+                raise falcon.HTTPBadRequest(title="wrong params count",
+                                            description='Only one of params are supported: ids, statuses or tracker, ' +
                                             'but {0} was provided'.format(', '.join(params.keys())))
             if 'ids' in params:
                 ids = params['ids']
@@ -64,7 +64,7 @@ class ExecuteCall(object):
             else:
                 ids = None
             if ids is not None and len(ids) == 0:
-                raise falcon.HTTPConflict("Can't get any ids", "This request doesn't produce any topics for execute")
+                raise falcon.HTTPConflict(title="Can't get any ids", description="This request doesn't produce any topics for execute")
             self.engine_runner.execute(ids)
         except Exception as e:
             log.error("An error has occurred", exception=str(e))

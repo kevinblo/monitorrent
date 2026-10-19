@@ -16,11 +16,11 @@ class SettingsProxyEnabled(object):
 
     def on_put(self, req, resp):
         if req.json is None:
-            raise falcon.HTTPBadRequest('BodyRequired', 'Expecting not empty JSON body')
+            raise falcon.HTTPBadRequest(title='BodyRequired', description='Expecting not empty JSON body')
 
         enabled = req.json.get('enabled')
         if enabled is None or not isinstance(enabled, bool):
-            raise falcon.HTTPBadRequest('WrongValue', '"enabled" is required and have to be bool')
+            raise falcon.HTTPBadRequest(title='WrongValue', description='"enabled" is required and have to be bool')
 
         self.settings_manager.set_is_proxy_enabled(enabled)
         resp.status = falcon.HTTP_NO_CONTENT
@@ -43,12 +43,12 @@ class SettingsProxy(object):
 
     def on_put(self, req, resp):
         if req.json is None:
-            raise falcon.HTTPBadRequest('BodyRequired', 'Expecting not empty JSON body')
+            raise falcon.HTTPBadRequest(title='BodyRequired', description='Expecting not empty JSON body')
 
         key = req.get_param('key')
         url = req.json.get('url')
         if url is None or url == "":
-            raise falcon.HTTPBadRequest('WrongValue', '"url" is required and have to be not empty string')
+            raise falcon.HTTPBadRequest(title='WrongValue', description='"url" is required and have to be not empty string')
 
         self.settings_manager.set_proxy(key, url)
         resp.status = falcon.HTTP_NO_CONTENT
