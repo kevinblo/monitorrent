@@ -7,7 +7,8 @@
     "test": "tests"
   },
   "scripts": {
-    "preinstall": "npm install -g gulp"
+    "build": "gulp",
+    "release": "gulp release"
   },
   "repository": {
     "type": "git",
@@ -26,21 +27,23 @@
   },
   "homepage": "https://github.com/werwolfby/monitorrent#readme",
   "devDependencies": {
-    "add-stream": "^1.0.0",
-    "del": "^2.0.2",
-    "git-rev": "^0.2.1",
-    "gulp": "^3.9.0",
-    "gulp-angular-templatecache": "^2.0.0",
-    "gulp-concat": "^2.6.0",
-    "gulp-htmlmin": "^2.0.0",
-    "gulp-jshint": "^1.12.0",
-    "gulp-less": "^3.0.3",
-    "gulp-ng-annotate": "^2.0.0",
-    "gulp-preprocess": "^1.2.0",
-    "gulp-rename": "^1.2.2",
-    "gulp-sourcemaps": "^1.6.0",
-    "gulp-uglify": "^1.5.4",
-    "gulp-zip": "^3.0.2",
-    "path": "^0.12.7"
+    "add-stream": "1.0.0",
+    "git-rev": "0.2.1",
+    "gulp": "5.0.1",
+    "gulp-angular-templatecache": "3.0.1",
+    "gulp-concat": "2.6.1",
+    "gulp-htmlmin": "5.0.1",
+    "gulp-jshint": "2.1.0",
+    "gulp-less": "5.0.0",
+    "gulp-ng-annotate": "2.1.0",
+    "gulp-preprocess": "6.0.0",
+    "gulp-rename": "2.1.0",
+    "gulp-sourcemaps": "3.0.0",
+    "gulp-uglify": "3.0.2",
+    "gulp-zip": "5.1.0",
+    "jshint": "2.13.6"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

@@ -1,5 +1,5 @@
+var fs = require('fs');
 var path = require('path');
-var del = require('del');
 
 var gulp = require('gulp');
 var jshint = require('gulp-jshint');
@@ -28,25 +28,34 @@ var paths = {
   release: 'dist'
 };
 
-gulp.task('default', ['clean', 'jshint', 'concat', 'copy', 'less', 'copy-index']);
+// gulp 5 reads files as utf8 by default, binary files (png, ico, zip content) must be copied as is
+var binary = { encoding: false };
 
-gulp.task('clean', function () {
-  return del.sync([paths.dest]);
-});
+function clean(cb) {
+  fs.rmSync(paths.dest, { recursive: true, force: true });
+  cb();
+}
 
-gulp.task('clean-release', function () {
-  return del.sync([paths.release]);
-});
+function cleanRelease(cb) {
+  fs.rmSync(paths.release, { recursive: true, force: true });
+  cb();
+}
 
-gulp.task('jshint', function () {
+function lint() {
   return gulp.src(paths.scripts)
     .pipe(jshint())
     .pipe(jshint.reporter('default'));
-});
+}
 
-gulp.task('concat', function (cb) {
+function prepareTemplates() {
+  return gulp.src(paths.templates)
+    .pipe(htmlmin({collapseWhitespace: true}))
+    .pipe(templateCache({module: 'monitorrent'}));
+}
+
+function scripts(cb) {
   git.long(function (rev) {
-    var stream = gulp.src(paths.scripts)
+    gulp.src(paths.scripts)
       .pipe(addStream.obj(prepareTemplates()))
       .pipe(sourcemaps.init())
         .pipe(ngAnnotate())
@@ -57,84 +66,88 @@ gulp.task('concat', function (cb) {
         .pipe(uglify())
       .pipe(sourcemaps.write('.'))
       .pipe(gulp.dest(path.join(paths.dest, 'scripts')))
-      .on('end', cb);
+      .on('end', cb)
+      .on('error', cb);
   });
-});
-
-gulp.task('copy', function () {
-  return gulp.src(paths.statics, {base: './src'})
-    .pipe(gulp.dest(paths.dest));
-});
-
-function prepareTemplates() {
-  return gulp.src(paths.templates)
-    .pipe(htmlmin({collapseWhitespace: true}))
-    .pipe(templateCache({module: 'monitorrent'}));
 }
 
-gulp.task('templateCache', function () {
+function copy() {
+  return gulp.src(paths.statics, Object.assign({base: './src'}, binary))
+    .pipe(gulp.dest(paths.dest));
+}
+
+function templates() {
   return prepareTemplates()
     .pipe(gulp.dest(paths.dest));
-});
+}
 
-gulp.task('less', function () {
+function styles() {
   return gulp.src(paths.styles)
     .pipe(less())
     .pipe(concat(pkg.name + '.css'))
     .pipe(gulp.dest(path.join(paths.dest, 'styles')));
-});
-
-gulp.task('copy-index', ['copy-index-html', 'copy-login-html']);
-
-function preprocessIndexHtmlTpl(mode, rev) {
-  return gulp.src(['./src/index.html'])
-    .pipe(preprocess({
-      context: { VERSION: pkg.version, MODE: mode, COMMIT_HASH: rev }
-    }))
-    .pipe(rename(mode + '.html'))
-    .pipe(gulp.dest(paths.dest));
 }
 
-gulp.task('copy-index-html', function (cb) {
+function preprocessIndexHtmlTpl(mode, cb) {
   git.long(function (rev) {
-    var stream = preprocessIndexHtmlTpl('index', rev);
-    stream.on('end', cb);
+    gulp.src(['./src/index.html'])
+      .pipe(preprocess({
+        context: { VERSION: pkg.version, MODE: mode, COMMIT_HASH: rev }
+      }))
+      .pipe(rename(mode + '.html'))
+      .pipe(gulp.dest(paths.dest))
+      .on('end', cb)
+      .on('error', cb);
   });
-});
+}
 
-gulp.task('copy-login-html', function (cb) {
-  git.long(function (rev) {
-    var stream = preprocessIndexHtmlTpl('login', rev);
-    stream.on('end', cb);
-  });
-});
+function copyIndexHtml(cb) {
+  preprocessIndexHtmlTpl('index', cb);
+}
 
-gulp.task('watch', ['default'], function () {
-  gulp.watch(paths.statics,                         ['copy']);
-  gulp.watch(paths.scripts.concat(paths.templates), ['concat']);
-  gulp.watch(paths.styles,                          ['less']);
-  gulp.watch(paths.index_pages,                     ['copy-index']);
-});
+function copyLoginHtml(cb) {
+  preprocessIndexHtmlTpl('login', cb);
+}
 
-gulp.task('release', ['dist'], function () {
-  return gulp.src([paths.release + '/**/*.*'])
-    .pipe(zip(pkg.name + '-' + pkg.version + '.zip'))
-    .pipe(gulp.dest('.'));
-});
+var copyIndex = gulp.parallel(copyIndexHtml, copyLoginHtml);
 
-gulp.task('dist', ['clean-release', 'copy-python', 'copy-webapp', 'copy-desc']);
+var build = gulp.series(clean, lint, gulp.parallel(scripts, copy, styles, copyIndex));
 
-gulp.task('copy-python', function () {
-  return gulp.src(['./**/*.py', '!./tests*/**/*.*', '!./venv/**/*.*', '!./' + paths.release + '/**/*.py'])
+function watch() {
+  gulp.watch(paths.statics, copy);
+  gulp.watch(paths.scripts.concat(paths.templates), scripts);
+  gulp.watch(paths.styles, styles);
+  gulp.watch(paths.index_pages, copyIndex);
+}
+
+function copyPython() {
+  return gulp.src(['./**/*.py', '!./tests*/**/*.*', '!./venv/**/*.*', '!./node_modules/**/*.*',
+                   '!./' + paths.release + '/**/*.py'])
     .pipe(gulp.dest(paths.release));
-});
+}
 
-gulp.task('copy-webapp', ['default'], function () {
-  return gulp.src([path.join(paths.dest, '**/*.*'), '!./**/*.map'])
+function copyWebapp() {
+  return gulp.src([path.join(paths.dest, '**/*.*'), '!./**/*.map'], binary)
     .pipe(gulp.dest(path.join(paths.release, paths.dest)));
-});
+}
 
-gulp.task('copy-desc', function () {
+function copyDesc() {
   return gulp.src(['./package.json', './README.md', './requirements.txt'])
     .pipe(gulp.dest(paths.release));
-})
+}
+
+var dist = gulp.series(cleanRelease, gulp.parallel(copyPython, gulp.series(build, copyWebapp), copyDesc));
+
+function release() {
+  return gulp.src([paths.release + '/**/*.*'], binary)
+    .pipe(zip(pkg.name + '-' + pkg.version + '.zip'))
+    .pipe(gulp.dest('.'));
+}
+
+exports.clean = clean;
+exports.jshint = lint;
+exports.templateCache = templates;
+exports.watch = gulp.series(build, watch);
+exports.dist = dist;
+exports.release = gulp.series(dist, release);
+exports.default = build;

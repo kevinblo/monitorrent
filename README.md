@@ -98,7 +98,7 @@ Default password is **monitorrent**. Don't forget to change in settings tab or d
 
 Requirements:
  - Python 3.10+ and pip
- - NodeJS 4.x
+ - NodeJS 24+ (the Docker build uses 26)
 
 Download this repo:
  * git clone https://github.com/werwolfby/monitorrent.git
@@ -108,8 +108,15 @@ To get monitorrent up and running execute following commands:
 
  * pip install -r requirements.txt
  * npm install
- * gulp
+ * npx gulp
  * python server.py
+
+`npx gulp watch` rebuilds `webapp/` on changes, `npx gulp release` builds `dist/` and `monitorrent-<version>.zip`.
+
+> NOTE: gulpfile is written for gulp 5. gulp 5 reads files as utf-8 by default, so every task that copies
+> binary files (png, ico, the release zip input) passes `encoding: false`; dropping it corrupts the images.
+> Plugin versions are pinned exactly in `package.json` (there is no lock file); `gulp-zip` stays on 5.x
+> because 6.x is ESM-only and cannot be `require`d.
 
 This will start webserver on port 6687
 
