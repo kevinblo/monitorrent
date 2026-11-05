@@ -1,4 +1,4 @@
-app.directive('mtTrackerSettings', function ($compile, TrackersService) {
+app.directive('mtTrackerSettings', function ($compile, $mdDialog, TrackersService) {
     return {
         restrict: 'E',
         templateUrl: 'directives/mtTrackerSettings/mtTrackerSettings.html',
@@ -12,6 +12,7 @@ app.directive('mtTrackerSettings', function ($compile, TrackersService) {
                     }
                     scope.tracker.settings = data.data.settings;
                     scope.tracker.can_check = data.data.can_check;
+                    scope.tracker.cloudflare = data.data.cloudflare;
                 });
             });
 
@@ -21,6 +22,22 @@ app.directive('mtTrackerSettings', function ($compile, TrackersService) {
 
             scope.check = function (client) {
                 TrackersService.check(client);
+            };
+
+            scope.cloudflareCheck = function (ev) {
+                $mdDialog.show({
+                    controller: 'CloudflareChallengeDialogController',
+                    templateUrl: 'directives/mtCloudflareChallenge/mt-cloudflare-dialog.html',
+                    parent: angular.element(document.body),
+                    targetEvent: ev,
+                    clickOutsideToClose: false,
+                    locals: {
+                        tracker: scope.tracker.name
+                    }
+                }).then(function () {
+                    scope.check(scope.tracker.name);
+                }, function () {
+                });
             };
         }
     };

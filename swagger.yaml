@@ -250,6 +250,119 @@ paths:
           description: OK
           schema:
             $ref: "#/definitions/CheckStatus"
+  /trackers/{tracker}/cloudflare:
+    parameters:
+      - name: tracker
+        in: path
+        type: string
+        required: true
+    post:
+      tags:
+        - trackers
+      security:
+        - jwt: []
+      description: Start an interactive Cloudflare challenge session for the tracker
+      responses:
+        400:
+          description: Tracker plugin {tracker} does not support Cloudflare check
+        404:
+          description: Tracker plugin {tracker} not found
+        503:
+          description: Too many active Cloudflare sessions
+        201:
+          description: Cloudflare session created
+          schema:
+            $ref: "#/definitions/CloudflareSession"
+  /trackers/{tracker}/cloudflare/{session_id}:
+    parameters:
+      - name: tracker
+        in: path
+        type: string
+        required: true
+      - name: session_id
+        in: path
+        type: string
+        required: true
+    get:
+      tags:
+        - trackers
+      security:
+        - jwt: []
+      description: Get Cloudflare session status
+      responses:
+        404:
+          description: Cloudflare session not found
+        200:
+          description: OK
+          schema:
+            $ref: "#/definitions/CloudflareSession"
+    delete:
+      tags:
+        - trackers
+      security:
+        - jwt: []
+      description: Cancel Cloudflare session
+      responses:
+        404:
+          description: Cloudflare session not found
+        204:
+          description: Cloudflare session cancelled
+  /trackers/{tracker}/cloudflare/{session_id}/frame:
+    parameters:
+      - name: tracker
+        in: path
+        type: string
+        required: true
+      - name: session_id
+        in: path
+        type: string
+        required: true
+    get:
+      tags:
+        - trackers
+      security:
+        - jwt: []
+      description: Get the latest screenshot of the Cloudflare browser
+      produces:
+        - image/jpeg
+      responses:
+        404:
+          description: Cloudflare session or frame not found
+        200:
+          description: JPEG screenshot
+          schema:
+            type: file
+  /trackers/{tracker}/cloudflare/{session_id}/input:
+    parameters:
+      - name: tracker
+        in: path
+        type: string
+        required: true
+      - name: session_id
+        in: path
+        type: string
+        required: true
+    post:
+      tags:
+        - trackers
+      security:
+        - jwt: []
+      description: Forward a click, key, text or scroll event to the Cloudflare browser
+      parameters:
+        - name: event
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/CloudflareInput"
+      responses:
+        400:
+          description: Invalid input event
+        404:
+          description: Cloudflare session not found
+        503:
+          description: Cloudflare session is not accepting input
+        204:
+          description: Event accepted
   /clients:
     get:
       tags:
@@ -858,6 +971,51 @@ definitions:
     properties:
       status:
         type: boolean
+  CloudflareSession:
+    type: object
+    properties:
+      session_id:
+        type: string
+      status:
+        type: string
+        enum:
+          - starting
+          - pending
+          - solved
+          - not_needed
+          - expired
+          - failed
+          - cancelled
+      error:
+        type: string
+      width:
+        type: integer
+      height:
+        type: integer
+      has_frame:
+        type: boolean
+  CloudflareInput:
+    type: object
+    required:
+      - type
+    properties:
+      type:
+        type: string
+        enum:
+          - click
+          - key
+          - text
+          - scroll
+      x:
+        type: number
+      y:
+        type: number
+      key:
+        type: string
+      text:
+        type: string
+      delta_y:
+        type: number
   ClientSettings:
     type: object
     properties:

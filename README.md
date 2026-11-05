@@ -191,6 +191,7 @@ tag `X.Y.Z` (no `v` prefix: the new-version checker and `version:check` compare 
 |`ip`        |`--ip`      |`MONITORRENT_IP`        |`0.0.0.0`          |Bind interface                                  |
 |`port`      |`--port`    |`MONITORRENT_PORT`      |`6687`             |Port for server                                 |
 |`db-path`   |`--db-path` |`MONITORRENT_DB_PATH`   |`monitorrent.db`   |Path to SQL lite database                       |
+|`cloudflare_timeout`|`--cloudflare-timeout`|`MONITORRENT_CLOUDFLARE_TIMEOUT`|`300000`|Timeout for the interactive Cloudflare check window, ms|
 |            |`--config`  |                        |`config.py`        |Path to config file                             |
 
 > NOTE: Environment Variables overrides config data, Command Line arguments overrides Environment Variables
@@ -208,6 +209,9 @@ Behaviour changes in 1.5.0 (from the code review):
   turn the scheduler into a busy loop).
 - Cloudflare challenge solving gives up after `playwright_timeout` instead of spinning forever and
   blocking all further checks.
+- The interactive Cloudflare check is authenticated, opens a browser only for a tracker-declared
+  URL, allows navigation only to the tracker and Cloudflare hosts, and closes after
+  `cloudflare_timeout`.
 - Passwords are compared in constant time; static files cannot be served from outside their folder.
 
 Known and **not** fixed yet (need a behaviour or data migration decision):

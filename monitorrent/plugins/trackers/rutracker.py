@@ -3,6 +3,7 @@
 import json
 import re
 import six
+import structlog
 from requests import Session
 import requests
 from sqlalchemy import Column, Integer, String, MetaData, Table, ForeignKey
@@ -11,9 +12,11 @@ from monitorrent.plugins import Topic
 from monitorrent.plugin_managers import register_plugin
 from monitorrent.utils.soup import get_soup
 from monitorrent.plugins.trackers import TrackerPluginBase, WithCredentialsMixin, ExecuteWithHashChangeMixin, \
-    LoginResult, extract_cloudflare_credentials_and_headers, is_cloudflare_challenge
+    LoginResult, is_cloudflare_challenge
 
 PLUGIN_NAME = 'rutracker.org'
+
+log = structlog.get_logger()
 
 
 class RutrackerCredentials(Base):
@@ -73,12 +76,11 @@ class RutrackerTracker(object):
     _regex = re.compile(six.text_type(r'^https?://w*\.*rutracker.org/forum/viewtopic.php\?t=(\d+)(/.*)?$'))
     uid_regex = re.compile(six.text_type(r'\d*-(\d*)-.*'))
 
-    def __init__(self, headers_cookies_updater=lambda h, c: None, uid=None, bb_data=None, headers=None, cookies=None):
+    def __init__(self, uid=None, bb_data=None, headers=None, cookies=None):
         self.uid = uid
         self.bb_data = bb_data
         self.headers = headers or {}
         self.cookies = cookies or {}
-        self.headers_cookies_updater = headers_cookies_updater
 
     def setup(self, uid, bb_data, headers=None, cookies=None):
         self.uid = uid
@@ -94,7 +96,12 @@ class RutrackerTracker(object):
         if match is None:
             return None
 
-        r = requests.get(url, allow_redirects=False, **self.tracker_settings.get_requests_kwargs())
+        r = requests.get(url, allow_redirects=False, headers=self.headers, cookies=self.get_cookies() or None,
+                         **self.tracker_settings.get_requests_kwargs())
+
+        if is_cloudflare_challenge(r):
+            log.warning("Cloudflare challenge on parse url", tracker=PLUGIN_NAME, url=url)
+            return None
 
         soup = get_soup(r.text)
         if soup.h1 is None:
@@ -107,9 +114,10 @@ class RutrackerTracker(object):
         return {'original_name': title}
 
     def login(self, username, password, headers=None, cookies=None):
-        self.headers = headers
-        self.cookies = cookies
-        self._update_headers_and_cookies("https://rutracker.org/forum/index.php")
+        if headers is not None:
+            self.headers = headers
+        if cookies is not None:
+            self.cookies = cookies
 
         username_q = username.encode('windows-1251')
         password_q = password.encode('windows-1251')
@@ -120,9 +128,10 @@ class RutrackerTracker(object):
         if self.tracker_settings:
             kwargs = self.tracker_settings.get_requests_kwargs()
 
-        login_result = s.post(self.login_url, data, headers=headers, cookies=cookies, **kwargs)
+        login_result = s.post(self.login_url, data, headers=self.headers, cookies=self.cookies, **kwargs)
 
         if is_cloudflare_challenge(login_result):
+            log.warning("Cloudflare challenge on login", tracker=PLUGIN_NAME)
             raise RutrackerLoginFailedException(3, "Cloudflare challenge")
         if login_result.url.startswith(self.login_url):
             # TODO get error info (although it shouldn't contain anything useful
@@ -142,16 +151,18 @@ class RutrackerTracker(object):
         cookies = self.get_cookies()
         if not cookies:
             return False
-        profile_page_result = requests.get(self.profile_page, cookies=cookies,
+        profile_page_result = requests.get(self.profile_page, cookies=cookies, headers=self.headers,
                                            **self.tracker_settings.get_requests_kwargs())
         if is_cloudflare_challenge(profile_page_result):
+            log.warning("Cloudflare challenge on verify", tracker=PLUGIN_NAME)
             return False
         return profile_page_result.url == self.profile_page
 
     def get_cookies(self):
-        if not self.bb_data:
-            return False
-        return {'bb_session': self.bb_data}
+        cookies = dict(self.cookies or {})
+        if self.bb_data:
+            cookies['bb_session'] = self.bb_data
+        return cookies or False
 
     def get_id(self, url):
         match = self._regex.match(url)
@@ -168,21 +179,15 @@ class RutrackerTracker(object):
 
         return "https://rutracker.org/forum/dl.php?t=" + id
 
-    def _update_headers_and_cookies(self, url):
-        headers, cookies = extract_cloudflare_credentials_and_headers(url, self.headers, self.cookies)
-        if headers != self.headers or cookies != self.cookies:
-            self.headers = headers
-            self.cookies = cookies
-
-            self.headers_cookies_updater(self.headers, self.cookies)
-
-        return headers, cookies
-
 
 class RutrackerPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerPluginBase):
     tracker = RutrackerTracker()
     topic_class = RutrackerTopic
     credentials_class = RutrackerCredentials
+    cloudflare_challenge_url = "https://rutracker.org/forum/login.php"
+    cloudflare_allowed_hosts = ('rutracker.org', 'www.rutracker.org', 'challenges.cloudflare.com',
+                                'static.cloudflareinsights.com')
+    cloudflare_check_hint = u"Open Settings → Trackers → rutracker.org and press 'Cloudflare check'"
     topic_form = [{
         'type': 'row',
         'content': [{
@@ -223,6 +228,15 @@ class RutrackerPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerP
             # TODO: Log unexpected excepton
             return LoginResult.Unknown
 
+    def save_cloudflare_credentials(self, headers, cookies):
+        with DBSession() as db:
+            cred = db.query(self.credentials_class).first()
+            if cred is None:
+                cred = self.credentials_class(username='', password='')
+                db.add(cred)
+            cred.headers = json.dumps(headers or {})
+            cred.cookies = json.dumps(cookies or {})
+
     def verify(self):
         with DBSession() as db:
             cred = db.query(self.credentials_class).first()
@@ -232,18 +246,31 @@ class RutrackerPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerP
             password = cred.password
             if not username or not password or not cred.uid or not cred.bb_data:
                 return False
-            self.tracker.setup(cred.uid, cred.bb_data)
+            headers = json.loads(cred.headers) if cred.headers else None
+            cookies = json.loads(cred.cookies) if cred.cookies else None
+            self.tracker.setup(cred.uid, cred.bb_data, headers, cookies)
         return self.tracker.verify()
+
+    def _setup_tracker_from_credentials(self):
+        with DBSession() as db:
+            cred = db.query(self.credentials_class).first()
+            if cred is None:
+                return
+            headers = json.loads(cred.headers) if cred.headers else None
+            cookies = json.loads(cred.cookies) if cred.cookies else None
+            self.tracker.setup(cred.uid, cred.bb_data, headers, cookies)
 
     def can_parse_url(self, url):
         return self.tracker.can_parse_url(url)
 
     def parse_url(self, url):
+        self._setup_tracker_from_credentials()
         return self.tracker.parse_url(url)
 
     def _prepare_request(self, topic):
         headers = {'referer': topic.url, 'host': "rutracker.org"}
-        cookies = self.tracker.get_cookies()
+        headers.update(self.tracker.headers or {})
+        cookies = self.tracker.get_cookies() or None
         request = requests.Request('POST', self.tracker.get_download_url(topic.url), headers=headers, cookies=cookies)
         return request.prepare()
 

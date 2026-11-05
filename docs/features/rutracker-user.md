@@ -10,18 +10,35 @@ monitorrent следит за раздачами rutracker.org: периодич
 2. **Добавить раздачу**: вставьте ссылку вида `https://rutracker.org/forum/viewtopic.php?t=<номер>`.
    monitorrent подставит название раздачи из её заголовка.
 
+## Проверка Cloudflare
+
+rutracker иногда закрывает вход и скачивание проверкой Cloudflare «Just a moment...». Пройти её
+из браузера на другом компьютере нельзя: пропуск привязан к серверу. Поэтому проверка проходится
+в окне, которое открывает сам monitorrent:
+
+1. **Настройки → Трекеры → rutracker.org → Cloudflare check**.
+2. В окне появится страница rutracker.org. Если Cloudflare просит подтверждение, нажмите галочку
+   или кнопку — клики и клавиши передаются в браузер на сервере.
+3. После успешной проверки окно закроется, пропуск сохранится, а monitorrent сразу выполнит
+   **Check**.
+
+Проверку нужно проходить заново, когда она снова появится в журнале: Cloudflare ограничивает срок
+жизни пропуска. Подробнее — [cloudflare-user.md](cloudflare-user.md).
+
 ## Что видно в журнале проверки
 
 - «Credentials/Settings are valid» — вход в порядке, дальше идёт проверка раздач.
 - «Can't login: Incorrent login/password» — неверный логин или пароль.
-- «Can't login: Tracker answers with a Cloudflare anti-bot check, automatic access is blocked» —
-  rutracker закрыл вход проверкой «Я не робот» от Cloudflare. monitorrent её не проходит; пока
-  проверка включена для вашего сервера, раздачи rutracker не обновляются.
-- «Can't download url: tracker answers with a Cloudflare anti-bot check» — то же самое, но на
-  этапе скачивания торрент-файла.
+- «Can't login: Tracker answers with a Cloudflare anti-bot check…» — rutracker закрыл вход
+  проверкой Cloudflare. Откройте **Настройки → Трекеры → rutracker.org → Cloudflare check** и
+  пройдите её.
+- «Can't download url: tracker answers with a Cloudflare anti-bot check…» — то же самое, но на
+  этапе скачивания торрент-файла. Пройдите проверку и запустите Execute снова.
 
 ## Чего система не умеет
 
-- Проходить проверку Cloudflare «Just a moment...». Включает её сам rutracker, и решает он по
-  адресу сервера: с одного сервера проверки может не быть, с другого — есть всегда.
-- Добавлять раздачу, если страница раздачи закрыта такой проверкой: название не определится.
+- Проходить проверку Cloudflare автоматически. Её проходит человек в окне **Cloudflare check**.
+- Проходить проверку, если серверный браузер не может открыть rutracker.org (блокировка, неверный
+  прокси) или если Cloudflare не пускает этот браузер.
+- Добавлять раздачу, пока страница раздачи закрыта проверкой: сначала пройдите **Cloudflare check**,
+  затем добавьте ссылку.

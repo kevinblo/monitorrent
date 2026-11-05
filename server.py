@@ -13,6 +13,7 @@ import warnings
 import structlog
 from structlog.stdlib import LoggerFactory
 from cheroot import wsgi
+from monitorrent.cloudflare import CloudflareChallengeManager
 from monitorrent.engine import DBEngineRunner, DbLoggerWrapper, ExecuteLogManager
 from monitorrent.db import init_db_engine, create_db
 from monitorrent.plugin_managers import load_plugins, get_plugins, TrackersManager, DbClientsManager, NotifierManager
@@ -25,6 +26,8 @@ from monitorrent.rest.static_file import StaticFiles
 from monitorrent.rest.login import Login, Logout
 from monitorrent.rest.topics import TopicCollection, TopicParse, Topic, TopicResetStatus, TopicPauseState
 from monitorrent.rest.trackers import TrackerCollection, Tracker, TrackerCheck
+from monitorrent.rest.cloudflare import TrackerCloudflareSession, TrackerCloudflareSessionById, \
+    TrackerCloudflareFrame, TrackerCloudflareInput
 from monitorrent.rest.clients import ClientCollection, Client, ClientCheck, DefaultClient, ClientDefault
 from monitorrent.rest.settings_authentication import SettingsAuthentication
 from monitorrent.rest.settings_password import SettingsPassword
@@ -72,7 +75,7 @@ def add_static_route(api, files_dir, log):
 
 
 def create_app(secret_key, token, tracker_manager, clients_manager, notifier_manager, settings_manager,
-               engine_runner, log_manager, new_version_checker, log):
+               engine_runner, log_manager, new_version_checker, log, cloudflare_manager):
     AuthMiddleware.init(secret_key, token, lambda: settings_manager.get_is_authentication_enabled())
     app = create_api()
     add_static_route(app, 'webapp', log)
@@ -86,6 +89,13 @@ def create_app(secret_key, token, tracker_manager, clients_manager, notifier_man
     app.add_route('/api/trackers', TrackerCollection(tracker_manager))
     app.add_route('/api/trackers/{tracker}', Tracker(tracker_manager))
     app.add_route('/api/trackers/{tracker}/check', TrackerCheck(tracker_manager))
+    app.add_route('/api/trackers/{tracker}/cloudflare', TrackerCloudflareSession(tracker_manager, cloudflare_manager))
+    app.add_route('/api/trackers/{tracker}/cloudflare/{session_id}',
+                  TrackerCloudflareSessionById(cloudflare_manager))
+    app.add_route('/api/trackers/{tracker}/cloudflare/{session_id}/frame',
+                  TrackerCloudflareFrame(cloudflare_manager))
+    app.add_route('/api/trackers/{tracker}/cloudflare/{session_id}/input',
+                  TrackerCloudflareInput(cloudflare_manager))
     app.add_route('/api/default_client', DefaultClient(clients_manager))
     app.add_route('/api/clients', ClientCollection(clients_manager))
     app.add_route('/api/clients/{client}', Client(clients_manager))
@@ -128,6 +138,7 @@ def main():
         db_path = 'monitorrent.db'
         config = 'config.py'
         playwright_timeout = 60000
+        cloudflare_timeout = 300000
 
         def __init__(self, parsed_args):
             if parsed_args.config is not None and not os.path.isfile(parsed_args.config):
@@ -144,6 +155,7 @@ def main():
                     self.port = parsed_config.get('port', self.port)
                     self.db_path = parsed_config.get('db_path', self.db_path)
                     self.playwright_timeout = parsed_config.get('playwright_timeout', self.playwright_timeout)
+                    self.cloudflare_timeout = parsed_config.get('cloudflare_timeout', self.cloudflare_timeout)
                 except:
                     ex, val, tb = sys.exc_info()
                     warnings.warn('Error reading: {0}: {1} ({2}'.format(parsed_args.config, ex, val))
@@ -157,6 +169,9 @@ def main():
             self.playwright_timeout = parsed_args.playwright_timeout \
                                       or try_int(os.environ.get('MONITORRENT_PLAYWRIGHT_TIMEOUT', None)) \
                                       or self.playwright_timeout
+            self.cloudflare_timeout = parsed_args.cloudflare_timeout \
+                                      or try_int(os.environ.get('MONITORRENT_CLOUDFLARE_TIMEOUT', None)) \
+                                      or self.cloudflare_timeout
 
     parser = argparse.ArgumentParser(description='Monitorrent server')
     parser.add_argument('--debug', action='store_true',
@@ -172,6 +187,8 @@ def main():
                         help='Path to config file (default {0})'.format(Config.config))
     parser.add_argument('--playwright-timeout', type=int, dest='playwright_timeout',
                         help='Timeout for resolve Cloudflare challenge with Playwright (default {0})'.format(Config.playwright_timeout))
+    parser.add_argument('--cloudflare-timeout', type=int, dest='cloudflare_timeout',
+                        help='Timeout for the interactive Cloudflare check window (default {0})'.format(Config.cloudflare_timeout))
 
     parsed_args = parser.parse_args()
     config = Config(parsed_args)
@@ -197,6 +214,7 @@ def main():
     engine_runner_logger = DbLoggerWrapper(log_manager, settings_manager)
     engine_runner = DBEngineRunner(engine_runner_logger, settings_manager, tracker_manager,
                                    clients_manager, notifier_manager)
+    cloudflare_manager = CloudflareChallengeManager(timeout=config.cloudflare_timeout / 1000.0)
 
     include_prerelease = settings_manager.get_new_version_check_include_prerelease()
     new_version_checker = NewVersionChecker(notifier_manager, include_prerelease)
@@ -218,7 +236,7 @@ def main():
         token = ''.join(random.choice(string.ascii_letters) for _ in range(8))
 
     app = create_app(secret_key, token, tracker_manager, clients_manager, notifier_manager, settings_manager,
-                     engine_runner, log_manager, new_version_checker, log)
+                     engine_runner, log_manager, new_version_checker, log, cloudflare_manager)
     server_start_params = (config.ip, config.port)
     server = wsgi.Server(server_start_params, app)
     print('Server started on {0}:{1}'.format(*server_start_params))
@@ -230,6 +248,8 @@ def main():
         engine_runner.stop()
         print('Stopping new_version_checker')
         new_version_checker.stop()
+        print('Stopping Cloudflare sessions')
+        cloudflare_manager.stop()
         server.stop()
 
     print('Server stopped')

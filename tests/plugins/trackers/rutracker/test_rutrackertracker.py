@@ -121,10 +121,27 @@ class RutrackerCloudflareTest(TestCase):
             self.assertFalse(self.tracker.verify())
 
     def test_login_challenge(self):
-        with requests_mock.Mocker() as mocker, \
-                patch.object(self.tracker, '_update_headers_and_cookies'):
+        with requests_mock.Mocker() as mocker:
             mocker.post(RutrackerTracker.login_url, status_code=403, text=self.challenge,
                         headers={'cf-mitigated': 'challenge'})
             with self.assertRaises(RutrackerLoginFailedException) as e:
                 self.tracker.login(u'login', u'password')
         self.assertEqual(e.exception.code, 3)
+
+    def test_verify_uses_cloudflare_headers_and_cookies(self):
+        self.tracker.headers = {'User-Agent': 'Monitorrent test agent'}
+        self.tracker.cookies = {'cf_clearance': 'clearance-value'}
+        with requests_mock.Mocker() as mocker:
+            mocker.get(RutrackerTracker.profile_page, status_code=200, text=u'<html></html>')
+            self.assertTrue(self.tracker.verify())
+            request = mocker.request_history[0]
+        self.assertEqual(request.headers['User-Agent'], 'Monitorrent test agent')
+        self.assertIn('cf_clearance=clearance-value', request.headers['Cookie'])
+        self.assertIn('bb_session=0-1-hash', request.headers['Cookie'])
+
+    def test_get_cookies_merges_cloudflare_cookies(self):
+        self.tracker.cookies = {'cf_clearance': 'clearance-value'}
+        self.assertEqual(self.tracker.get_cookies(), {
+            'cf_clearance': 'clearance-value',
+            'bb_session': '0-1-hash',
+        })

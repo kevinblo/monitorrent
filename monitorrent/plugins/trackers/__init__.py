@@ -240,7 +240,12 @@ class ExecuteWithHashChangeMixin(TrackerPluginMixinBase):
                         if status != Status.Ok:
                             continue
                     elif is_cloudflare_challenge(response):
-                        raise Exception(u"Can't download url: tracker answers with a Cloudflare anti-bot check")
+                        message = u"Can't download url: tracker answers with a Cloudflare anti-bot check"
+                        hint = getattr(self, 'cloudflare_check_hint', None)
+                        if hint:
+                            message += u"<br/>" + hint
+                        log.warning("Cloudflare challenge detected", tracker=self.__class__.__name__)
+                        raise Exception(message)
                     elif response.status_code != 200:
                         raise Exception(u"Can't download url. Status: {}".format(response.status_code))
                     if not filename:
@@ -360,7 +365,13 @@ class WithCredentialsMixin(with_metaclass(abc.ABCMeta, TrackerPluginMixinBase)):
                 engine.info(u"Credentials not specified\nSkip plugin")
                 return False
             if login_result != LoginResult.Ok:
-                engine.failed(u"Can't login: {}".format(login_result))
+                message = u"Can't login: {}".format(login_result)
+                if login_result == LoginResult.CloudflareChallenge:
+                    hint = getattr(self, 'cloudflare_check_hint', None)
+                    if hint:
+                        message += u"<br/>" + hint
+                    log.warning("Cloudflare challenge detected", tracker=self.__class__.__name__)
+                engine.failed(message)
                 return False
             engine.info(u"Login successful")
             return True

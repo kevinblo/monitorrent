@@ -1,7 +1,9 @@
 # coding=utf-8
 from mock import patch
+from monitorrent.db import DBSession
 from monitorrent.plugins.trackers import LoginResult, TrackerSettings
-from monitorrent.plugins.trackers.rutracker import RutrackerPlugin, RutrackerLoginFailedException, RutrackerTopic
+from monitorrent.plugins.trackers.rutracker import RutrackerPlugin, RutrackerLoginFailedException, \
+    RutrackerCredentials, RutrackerTopic
 from tests import use_vcr, DbTestCase
 from tests.plugins.trackers import TrackerSettingsMock
 from tests.plugins.trackers.rutracker.rutracker_helper import RutrackerHelper
@@ -85,10 +87,31 @@ class RutrackerPluginTest(DbTestCase):
     def test_prepare_request(self):
         cookies = {'bb_session': '1-4301487-ZdJuaHIfHpaJiVn8VPKU-0-1461694123-1461698647-4135149312-1'}
         # noinspection PyUnresolvedReferences
-        with patch.object(self.plugin.tracker, 'get_cookies', result=cookies):
+        with patch.object(self.plugin.tracker, 'get_cookies', return_value=cookies):
             url = 'http://rutracker.org/forum/viewtopic.php?t=5062041'
             request = self.plugin._prepare_request(RutrackerTopic(url=url))
             self.assertIsNotNone(request)
             self.assertEqual(request.headers['referer'], url)
             self.assertEqual(request.headers['host'], 'rutracker.org')
             self.assertEqual(request.url, 'https://rutracker.org/forum/dl.php?t=5062041')
+
+    def test_prepare_request_uses_cloudflare_headers_and_cookies(self):
+        self.plugin.tracker.setup('1', '0-1-hash', {'User-Agent': 'Monitorrent test agent'},
+                                  {'cf_clearance': 'clearance-value'})
+        url = 'http://rutracker.org/forum/viewtopic.php?t=5062041'
+        request = self.plugin._prepare_request(RutrackerTopic(url=url))
+        self.assertEqual(request.headers['User-Agent'], 'Monitorrent test agent')
+        self.assertIn('cf_clearance=clearance-value', request.headers['Cookie'])
+        self.assertIn('bb_session=0-1-hash', request.headers['Cookie'])
+
+    def test_save_cloudflare_credentials(self):
+        with DBSession() as db:
+            db.add(RutrackerCredentials(username='login', password='password'))
+
+        self.plugin.save_cloudflare_credentials({'User-Agent': 'Monitorrent test agent'},
+                                                {'cf_clearance': 'clearance-value'})
+
+        with DBSession() as db:
+            credentials = db.query(RutrackerCredentials).first()
+            self.assertEqual(credentials.headers, '{"User-Agent": "Monitorrent test agent"}')
+            self.assertEqual(credentials.cookies, '{"cf_clearance": "clearance-value"}')

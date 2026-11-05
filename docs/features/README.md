@@ -25,3 +25,4 @@
 | Функция | Пользователю | Разработчику |
 |---|---|---|
 | Трекер rutracker.org | [rutracker-user.md](rutracker-user.md) | [rutracker-dev.md](rutracker-dev.md) |
+| Ручная проверка Cloudflare | [cloudflare-user.md](cloudflare-user.md) | [cloudflare-dev.md](cloudflare-dev.md) |
