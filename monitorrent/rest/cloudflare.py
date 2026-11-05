@@ -2,6 +2,7 @@ from builtins import object
 import falcon
 
 from monitorrent.cloudflare import normalize_proxy
+from monitorrent.plugins.trackers import LoginResult
 
 
 class TrackerCloudflareSession(object):
@@ -148,7 +149,16 @@ class TrackerCloudflareCookie(object):
             raise falcon.HTTPBadRequest(title='Cloudflare cookies rejected', description=error)
 
         save_credentials(headers, cookies)
-        resp.status = falcon.HTTP_NO_CONTENT
+
+        login = getattr(plugin, 'login', None)
+        login_result = login() if login else None
+        login_ok = login_result is None or login_result == LoginResult.Ok
+        resp.status = falcon.HTTP_OK
+        resp.json = {
+            'status': 'ok',
+            'login_ok': login_ok,
+            'login': str(login_result) if login_result is not None else None,
+        }
 
     @staticmethod
     def _cookie_value(value, name):

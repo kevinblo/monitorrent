@@ -7,6 +7,7 @@ app.controller('CloudflareChallengeDialogController', function ($scope, $mdDialo
     $scope.frameUrl = null;
     $scope.width = 1024;
     $scope.height = 768;
+    $scope.inputCount = 0;
 
     var terminalStatuses = ['solved', 'not_needed', 'expired', 'failed', 'cancelled'];
 
@@ -43,6 +44,7 @@ app.controller('CloudflareChallengeDialogController', function ($scope, $mdDialo
             var data = response.data;
             $scope.status = data.status;
             $scope.error = data.error || null;
+            $scope.inputCount = data.input_count || 0;
             if (data.width) {
                 $scope.width = data.width;
             }

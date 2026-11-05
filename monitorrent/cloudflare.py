@@ -92,6 +92,7 @@ class CloudflareChallengeSession(threading.Thread):
         self.error = None
         self.headers = {}
         self.cookies = {}
+        self.input_count = 0
 
         self._frame = None
         self._lock = threading.Lock()
@@ -107,6 +108,7 @@ class CloudflareChallengeSession(threading.Thread):
                 'width': self.width,
                 'height': self.height,
                 'has_frame': self._frame is not None,
+                'input_count': self.input_count,
             }
 
     def frame(self):
@@ -118,6 +120,7 @@ class CloudflareChallengeSession(threading.Thread):
             return False
         try:
             self._commands.put_nowait(command)
+            self.input_count += 1
             return True
         except queue.Full:
             return False
@@ -146,6 +149,7 @@ class CloudflareChallengeSession(threading.Thread):
                     launch_kwargs['proxy'] = self.proxy
                 browser = playwright.firefox.launch(**launch_kwargs)
                 context = browser.new_context(viewport={'width': self.width, 'height': self.height})
+                context.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
                 page = context.new_page()
 
                 if self.allowed_hosts:

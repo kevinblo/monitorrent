@@ -4,7 +4,7 @@ import json
 import falcon
 from mock import Mock
 
-from monitorrent.plugins.trackers import TrackerSettings
+from monitorrent.plugins.trackers import LoginResult, TrackerSettings
 from monitorrent.rest.cloudflare import TrackerCloudflareSession, TrackerCloudflareSessionById, \
     TrackerCloudflareFrame, TrackerCloudflareInput, TrackerCloudflareCookie
 from tests import RestTestBase
@@ -67,9 +67,15 @@ class FakePlugin(object):
         self.saved = None
         self.validated = None
         self.validate_result = (True, None)
+        self.login_result = LoginResult.Ok
+        self.login_called = False
 
     def init(self, tracker_settings):
         self.tracker_settings = tracker_settings
+
+    def login(self):
+        self.login_called = True
+        return self.login_result
 
     def validate_cloudflare_credentials(self, headers, cookies):
         self.validated = (headers, cookies)
@@ -146,19 +152,35 @@ class TrackerCloudflareCookieTest(RestTestBase):
         self.api.add_route('/api/trackers/{tracker}/cloudflare-cookie', resource)
 
     def test_save_cookie(self):
-        self.simulate_request('/api/trackers/tracker.org/cloudflare-cookie', method='POST', body=json.dumps({
+        body = self.simulate_request('/api/trackers/tracker.org/cloudflare-cookie', method='POST', body=json.dumps({
             'cf_clearance': 'cf_clearance=clearance-value',
             'cf_bm': '__cf_bm=bm-value',
             'user_agent': 'Monitorrent test agent',
             'accept_language': 'en-US',
-        }))
+        }), decode='utf-8')
 
-        self.assertEqual(self.srmock.status, falcon.HTTP_NO_CONTENT)
+        self.assertEqual(self.srmock.status, falcon.HTTP_OK)
+        self.assertTrue(json.loads(body)['login_ok'])
+        self.assertTrue(self.plugin.login_called)
         self.assertEqual(self.plugin.validated, (
             {'User-Agent': 'Monitorrent test agent', 'Accept-Language': 'en-US'},
             {'cf_clearance': 'clearance-value', '__cf_bm': 'bm-value'},
         ))
         self.assertEqual(self.plugin.saved, self.plugin.validated)
+
+    def test_cookie_saved_but_login_failed(self):
+        self.plugin.login_result = LoginResult.CloudflareChallenge
+
+        body = self.simulate_request('/api/trackers/tracker.org/cloudflare-cookie', method='POST', body=json.dumps({
+            'cf_clearance': 'clearance-value',
+            'user_agent': 'Monitorrent test agent',
+        }), decode='utf-8')
+
+        self.assertEqual(self.srmock.status, falcon.HTTP_OK)
+        self.assertFalse(json.loads(body)['login_ok'])
+        self.assertEqual(json.loads(body)['login'], 'Tracker answers with a Cloudflare anti-bot check, '
+                                                   'automatic access is blocked')
+        self.assertIsNotNone(self.plugin.saved)
 
     def test_rejected_cookie(self):
         self.plugin.validate_result = (False, 'Cloudflare still returns the anti-bot check.')

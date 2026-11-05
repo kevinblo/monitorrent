@@ -20,8 +20,14 @@ app.controller('CloudflareCookieDialogController', function ($scope, $mdDialog, 
             cf_bm: $scope.cfBm,
             user_agent: $scope.userAgent,
             accept_language: $scope.acceptLanguage
-        }).then(function () {
-            $mdDialog.hide();
+        }).then(function (response) {
+            var data = response.data || {};
+            if (data.login_ok) {
+                $mdDialog.hide();
+            } else {
+                $scope.loading = false;
+                $scope.error = 'Cookie saved, but login failed: ' + (data.login || 'unknown');
+            }
         }, function (response) {
             $scope.loading = false;
             $scope.error = (response.data && (response.data.description || response.data.title)) ||

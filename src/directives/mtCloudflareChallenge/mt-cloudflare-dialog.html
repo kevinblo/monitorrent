@@ -20,6 +20,7 @@
              ng-click="click($event)" ng-keydown="keydown($event)" mt-cloudflare-wheel>
             <img ng-src="{{frameUrl}}" alt="Cloudflare challenge">
         </div>
+        <p class="md-caption" ng-if="inputCount">Input events sent to the server browser: {{inputCount}}</p>
     </md-dialog-content>
     <md-dialog-actions layout="row">
         <span flex></span>
