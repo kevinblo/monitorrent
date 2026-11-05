@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime
 import six
 import pytz
@@ -8,6 +9,7 @@ from mock import patch, Mock, MagicMock, ANY
 from monitorrent.db import DBSession, Base
 from monitorrent.plugins import Topic
 from monitorrent.plugins.status import Status
+from monitorrent.plugins.trackers import is_cloudflare_challenge
 from monitorrent.plugins.trackers import TrackerPluginBase, WithCredentialsMixin, ExecuteWithHashChangeMixin, \
     TrackerPluginMixinBase, LoginResult, TrackerSettings
 from tests import DbTestCase, TestCase
@@ -872,3 +874,15 @@ class WithCredentialsMixinTest(DbTestCase):
             execute_mock.assert_called_with(None, engine)
         else:
             execute_mock.assert_not_called()
+
+
+@pytest.mark.parametrize('status_code,headers,text,result', [
+    (403, {}, u'<title>Just a moment...</title>', True),
+    (503, {'cf-mitigated': 'challenge'}, u'', True),
+    (403, {}, u'<script src="/cdn-cgi/challenge-platform/h/b/orchestrate"></script>', True),
+    (200, {}, u'<title>Just a moment...</title>', False),
+    (403, {}, u'Forbidden', False),
+])
+def test_is_cloudflare_challenge(status_code, headers, text, result):
+    response = Mock(status_code=status_code, headers=headers, text=text)
+    assert is_cloudflare_challenge(response) is result

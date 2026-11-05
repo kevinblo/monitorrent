@@ -239,6 +239,8 @@ class ExecuteWithHashChangeMixin(TrackerPluginMixinBase):
                             engine_topic.status_changed(topic.status, status)
                         if status != Status.Ok:
                             continue
+                    elif is_cloudflare_challenge(response):
+                        raise Exception(u"Can't download url: tracker answers with a Cloudflare anti-bot check")
                     elif response.status_code != 200:
                         raise Exception(u"Can't download url. Status: {}".format(response.status_code))
                     if not filename:
@@ -275,6 +277,7 @@ class LoginResult(Enum):
     Ok = 1
     CredentialsNotSpecified = 2
     IncorrentLoginPassword = 3
+    CloudflareChallenge = 4
     InternalServerError = 500
     ServiceUnavailable = 503
     Unknown = 999
@@ -286,6 +289,8 @@ class LoginResult(Enum):
             return u"Credentials not specified"
         if self == LoginResult.IncorrentLoginPassword:
             return u"Incorrent login/password"
+        if self == LoginResult.CloudflareChallenge:
+            return u"Tracker answers with a Cloudflare anti-bot check, automatic access is blocked"
         if self == LoginResult.InternalServerError:
             return u"Internal server error"
         if self == LoginResult.ServiceUnavailable:
@@ -361,6 +366,19 @@ class WithCredentialsMixin(with_metaclass(abc.ABCMeta, TrackerPluginMixinBase)):
             return True
         engine.info(u"Credentials/Settings are valid")
         return True
+
+
+def is_cloudflare_challenge(response):
+    """
+    Cloudflare "Just a moment..." interstitial: 403/503 with a challenge page instead of the requested one.
+    Without this check such a page passes for a logged-in profile page (same url, no redirect).
+    """
+    if response.status_code not in (403, 503):
+        return False
+    if response.headers.get('cf-mitigated', '').lower() == 'challenge':
+        return True
+    text = response.text or ''
+    return 'Just a moment...' in text or '/cdn-cgi/challenge-platform/' in text
 
 
 def extract_cloudflare_credentials_and_headers(url: str, headers: dict, cookies: dict, timeout: int=30000):

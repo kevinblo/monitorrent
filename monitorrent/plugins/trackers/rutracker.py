@@ -11,7 +11,7 @@ from monitorrent.plugins import Topic
 from monitorrent.plugin_managers import register_plugin
 from monitorrent.utils.soup import get_soup
 from monitorrent.plugins.trackers import TrackerPluginBase, WithCredentialsMixin, ExecuteWithHashChangeMixin, \
-    LoginResult, extract_cloudflare_credentials_and_headers
+    LoginResult, extract_cloudflare_credentials_and_headers, is_cloudflare_challenge
 
 PLUGIN_NAME = 'rutracker.org'
 
@@ -122,6 +122,8 @@ class RutrackerTracker(object):
 
         login_result = s.post(self.login_url, data, headers=headers, cookies=cookies, **kwargs)
 
+        if is_cloudflare_challenge(login_result):
+            raise RutrackerLoginFailedException(3, "Cloudflare challenge")
         if login_result.url.startswith(self.login_url):
             # TODO get error info (although it shouldn't contain anything useful
             # it can contain request to enter capture, so we should handle it
@@ -142,6 +144,8 @@ class RutrackerTracker(object):
             return False
         profile_page_result = requests.get(self.profile_page, cookies=cookies,
                                            **self.tracker_settings.get_requests_kwargs())
+        if is_cloudflare_challenge(profile_page_result):
+            return False
         return profile_page_result.url == self.profile_page
 
     def get_cookies(self):
@@ -212,6 +216,8 @@ class RutrackerPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerP
         except RutrackerLoginFailedException as e:
             if e.code == 1:
                 return LoginResult.IncorrentLoginPassword
+            if e.code == 3:
+                return LoginResult.CloudflareChallenge
             return LoginResult.Unknown
         except Exception as e:
             # TODO: Log unexpected excepton

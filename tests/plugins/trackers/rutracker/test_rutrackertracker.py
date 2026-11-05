@@ -1,4 +1,5 @@
 # coding=utf-8
+import requests_mock
 from mock import patch, Mock
 from unittest import TestCase
 from monitorrent.plugins.trackers.rutracker import RutrackerTracker, RutrackerLoginFailedException
@@ -105,3 +106,25 @@ class RutrackerTrackerTest(TestCase):
 
     def test_get_download_url_error(self):
         self.assertIsNone(self.tracker.get_download_url("http://not.rutracker.org/forum/viewtopic.php?t=5062041"))
+
+
+class RutrackerCloudflareTest(TestCase):
+    challenge = u'<html><head><title>Just a moment...</title></head></html>'
+
+    def setUp(self):
+        self.tracker = RutrackerTracker(uid='1', bb_data='0-1-hash')
+        self.tracker.tracker_settings = TrackerSettingsMock(10, None)
+
+    def test_verify_challenge_is_not_a_profile_page(self):
+        with requests_mock.Mocker() as mocker:
+            mocker.get(RutrackerTracker.profile_page, status_code=403, text=self.challenge)
+            self.assertFalse(self.tracker.verify())
+
+    def test_login_challenge(self):
+        with requests_mock.Mocker() as mocker, \
+                patch.object(self.tracker, '_update_headers_and_cookies'):
+            mocker.post(RutrackerTracker.login_url, status_code=403, text=self.challenge,
+                        headers={'cf-mitigated': 'challenge'})
+            with self.assertRaises(RutrackerLoginFailedException) as e:
+                self.tracker.login(u'login', u'password')
+        self.assertEqual(e.exception.code, 3)
