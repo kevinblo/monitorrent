@@ -92,6 +92,75 @@ class TrackerCloudflareFrame(object):
         resp.data = frame
 
 
+class TrackerCloudflareCookie(object):
+    def __init__(self, tracker_manager):
+        """
+        :type tracker_manager: monitorrent.plugin_managers.TrackersManager
+        """
+        self.tracker_manager = tracker_manager
+
+    def on_post(self, req, resp, tracker):
+        try:
+            plugin = self.tracker_manager.get_tracker(tracker)
+        except KeyError as e:
+            raise falcon.HTTPNotFound(title='Tracker plugin \'{0}\' not found'.format(tracker), description=str(e))
+
+        validate_credentials = getattr(plugin, 'validate_cloudflare_credentials', None)
+        save_credentials = getattr(plugin, 'save_cloudflare_credentials', None)
+        if not validate_credentials or not save_credentials:
+            raise falcon.HTTPBadRequest(title='NotSupported',
+                                        description='Tracker plugin \'{0}\' does not support Cloudflare cookies'
+                                        .format(tracker))
+
+        body = req.json
+        if not isinstance(body, dict):
+            raise falcon.HTTPBadRequest(title='Invalid Cloudflare cookies',
+                                        description='JSON object with cf_clearance and user_agent is required')
+
+        cf_clearance = self._cookie_value(body.get('cf_clearance'), 'cf_clearance')
+        cf_bm = self._cookie_value(body.get('cf_bm') or body.get('__cf_bm'), '__cf_bm')
+        user_agent = body.get('user_agent')
+        accept_language = body.get('accept_language')
+
+        if not cf_clearance or len(cf_clearance) > 4096:
+            raise falcon.HTTPBadRequest(title='Invalid Cloudflare cookies',
+                                        description='cf_clearance is required and must be at most 4096 characters')
+        if cf_bm and len(cf_bm) > 4096:
+            raise falcon.HTTPBadRequest(title='Invalid Cloudflare cookies',
+                                        description='__cf_bm must be at most 4096 characters')
+        if not isinstance(user_agent, str) or not user_agent or len(user_agent) > 512:
+            raise falcon.HTTPBadRequest(title='Invalid Cloudflare cookies',
+                                        description='user_agent is required and must be at most 512 characters')
+        if accept_language is not None and (not isinstance(accept_language, str) or len(accept_language) > 128):
+            raise falcon.HTTPBadRequest(title='Invalid Cloudflare cookies',
+                                        description='accept_language must be at most 128 characters')
+
+        cookies = {'cf_clearance': cf_clearance}
+        if cf_bm:
+            cookies['__cf_bm'] = cf_bm
+        headers = {'User-Agent': user_agent}
+        if accept_language:
+            headers['Accept-Language'] = accept_language
+
+        plugin.init(self.tracker_manager.settings_manager.tracker_settings)
+        valid, error = validate_credentials(headers, cookies)
+        if not valid:
+            raise falcon.HTTPBadRequest(title='Cloudflare cookies rejected', description=error)
+
+        save_credentials(headers, cookies)
+        resp.status = falcon.HTTP_NO_CONTENT
+
+    @staticmethod
+    def _cookie_value(value, name):
+        if not isinstance(value, str):
+            return None
+        value = value.strip()
+        prefix = name + '='
+        if value.startswith(prefix):
+            value = value[len(prefix):]
+        return value
+
+
 class TrackerCloudflareInput(object):
     VALID_TYPES = ('click', 'key', 'text', 'scroll')
 

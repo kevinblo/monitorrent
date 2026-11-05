@@ -27,7 +27,7 @@ from monitorrent.rest.login import Login, Logout
 from monitorrent.rest.topics import TopicCollection, TopicParse, Topic, TopicResetStatus, TopicPauseState
 from monitorrent.rest.trackers import TrackerCollection, Tracker, TrackerCheck
 from monitorrent.rest.cloudflare import TrackerCloudflareSession, TrackerCloudflareSessionById, \
-    TrackerCloudflareFrame, TrackerCloudflareInput
+    TrackerCloudflareFrame, TrackerCloudflareInput, TrackerCloudflareCookie
 from monitorrent.rest.clients import ClientCollection, Client, ClientCheck, DefaultClient, ClientDefault
 from monitorrent.rest.settings_authentication import SettingsAuthentication
 from monitorrent.rest.settings_password import SettingsPassword
@@ -96,6 +96,7 @@ def create_app(secret_key, token, tracker_manager, clients_manager, notifier_man
                   TrackerCloudflareFrame(cloudflare_manager))
     app.add_route('/api/trackers/{tracker}/cloudflare/{session_id}/input',
                   TrackerCloudflareInput(cloudflare_manager))
+    app.add_route('/api/trackers/{tracker}/cloudflare-cookie', TrackerCloudflareCookie(tracker_manager))
     app.add_route('/api/default_client', DefaultClient(clients_manager))
     app.add_route('/api/clients', ClientCollection(clients_manager))
     app.add_route('/api/clients/{client}', Client(clients_manager))

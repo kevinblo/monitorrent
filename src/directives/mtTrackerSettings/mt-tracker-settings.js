@@ -13,6 +13,7 @@ app.directive('mtTrackerSettings', function ($compile, $mdDialog, TrackersServic
                     scope.tracker.settings = data.data.settings;
                     scope.tracker.can_check = data.data.can_check;
                     scope.tracker.cloudflare = data.data.cloudflare;
+                    scope.tracker.cloudflare_cookie = data.data.cloudflare_cookie;
                 });
             });
 
@@ -28,6 +29,22 @@ app.directive('mtTrackerSettings', function ($compile, $mdDialog, TrackersServic
                 $mdDialog.show({
                     controller: 'CloudflareChallengeDialogController',
                     templateUrl: 'directives/mtCloudflareChallenge/mt-cloudflare-dialog.html',
+                    parent: angular.element(document.body),
+                    targetEvent: ev,
+                    clickOutsideToClose: false,
+                    locals: {
+                        tracker: scope.tracker.name
+                    }
+                }).then(function () {
+                    scope.check(scope.tracker.name);
+                }, function () {
+                });
+            };
+
+            scope.cloudflareCookie = function (ev) {
+                $mdDialog.show({
+                    controller: 'CloudflareCookieDialogController',
+                    templateUrl: 'directives/mtCloudflareChallenge/mt-cloudflare-cookie-dialog.html',
                     parent: angular.element(document.body),
                     targetEvent: ev,
                     clickOutsideToClose: false,

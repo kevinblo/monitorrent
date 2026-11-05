@@ -18,6 +18,9 @@ app.factory('CloudflareService', function ($http) {
         },
         frameUrl: function (tracker, sessionId, version) {
             return baseUrl(tracker) + '/' + sessionId + '/frame?t=' + version;
+        },
+        saveCookie: function (tracker, data) {
+            return $http.post('/api/trackers/' + encodeURIComponent(tracker) + '/cloudflare-cookie', data);
         }
     };
 });

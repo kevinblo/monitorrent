@@ -10,7 +10,7 @@
 - `monitorrent/rest/cloudflare.py` — REST-ресурсы старта, статуса, кадра, ввода и отмены.
 - `server.py` — создаёт менеджер, регистрирует маршруты, останавливает сессии при завершении.
 - `src/services/CloudflareService.js`, `src/directives/mtCloudflareChallenge/` — диалог с
-  кадром и кнопка в настройках трекера.
+  кадром, форма переноса cookie и кнопки в настройках трекера.
 - `monitorrent/plugins/trackers/rutracker.py` — `cloudflare_challenge_url`,
   `save_cloudflare_credentials`, использование сохранённых `headers/cookies`.
 - Тесты: `tests/test_cloudflare.py`, `tests/rest/test_api_cloudflare.py`,
@@ -59,6 +59,22 @@ User-Agent). Поэтому браузер запускается на серв�
   учётки ещё нет, создаётся строка с пустыми логином/паролем — позже её заполнит обычное
   сохранение настроек.
 
+## Ручной перенос cookie
+
+Резервный путь, когда серверный браузер показывает challenge, но не реагирует на ввод:
+`POST /api/trackers/{tracker}/cloudflare-cookie` принимает `cf_clearance`, необязательный
+`__cf_bm`, `user_agent` и необязательный `accept_language`.
+
+- Плагин объявляет `validate_cloudflare_credentials` и `cloudflare_verify_url`
+  (`privmsg.php?folder=inbox`).
+- Перед сохранением выполняется GET с этими заголовками и куками; если
+  `is_cloudflare_challenge` всё ещё true, возвращается 400. Так отсекаются истёкшие cookie и
+  cookie, выданные для другого IP/User-Agent.
+- Сохраняются только `cf_clearance` и `__cf_bm`; произвольные cookie и заголовки клиент передать
+  не может. Значения ограничены по длине.
+- Метод требует, чтобы браузер пользователя и сервер имели один внешний IP. Для удалённого
+  сервера он не подходит — это сказано в UI и в пользовательской статье.
+
 ## Безопасность
 
 - Все маршруты под существующей авторизацией; URL challenge задаёт плагин, клиент его не
@@ -83,6 +99,14 @@ User-Agent). Поэтому браузер запускается на серв�
   `challenges.cloudflare.com`.
 - Если указан прокси, Playwright получает его через `normalize_proxy`; без этого пропуск был бы
   привязан к другому IP.
+- Пробел (`event.key === ' '`) раньше уходил в `keyboard.type(' ')` и не переключал чекбокс.
+  Теперь он отправляется как `keyboard.press('Space')`.
+
+## 05.11.2026 — форма переноса cookie
+
+Добавлен `POST /api/trackers/{tracker}/cloudflare-cookie` с проверкой cookie реальным запросом к
+`privmsg.php`. UI получил кнопку **Cloudflare cookie** и инструкцию; пробел в серверном браузере
+теперь нажимается, а не печатается.
 
 ## 05.11.2026 — окно ручной проверки
 

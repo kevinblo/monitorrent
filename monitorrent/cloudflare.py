@@ -288,7 +288,9 @@ class CloudflareChallengeSession(threading.Thread):
             key = str(command.get('key', ''))
             if not key or key in ('Shift', 'Control', 'Alt', 'Meta'):
                 return
-            if len(key) == 1:
+            if key in (' ', 'Space', 'Spacebar'):
+                page.keyboard.press('Space')
+            elif len(key) == 1:
                 page.keyboard.type(key)
             else:
                 page.keyboard.press(key)

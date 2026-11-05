@@ -103,6 +103,15 @@ class CloudflareSessionTest(unittest.TestCase):
         page.mouse.down.assert_called_once_with()
         page.mouse.up.assert_called_once_with()
 
+    def test_space_is_pressed_not_typed(self):
+        session = CloudflareChallengeSession('id', 'https://rutracker.org/forum/login.php')
+        page = Mock()
+
+        session._execute_command(page, {'type': 'key', 'key': ' '})
+
+        page.keyboard.press.assert_called_once_with('Space')
+        page.keyboard.type.assert_not_called()
+
 
 class ProxyTest(unittest.TestCase):
     def test_normalize_proxy(self):

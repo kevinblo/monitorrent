@@ -1,4 +1,5 @@
 # coding=utf-8
+import requests_mock
 from mock import patch
 from monitorrent.db import DBSession
 from monitorrent.plugins.trackers import LoginResult, TrackerSettings
@@ -115,3 +116,20 @@ class RutrackerPluginTest(DbTestCase):
             credentials = db.query(RutrackerCredentials).first()
             self.assertEqual(credentials.headers, '{"User-Agent": "Monitorrent test agent"}')
             self.assertEqual(credentials.cookies, '{"cf_clearance": "clearance-value"}')
+
+    def test_validate_cloudflare_credentials_success(self):
+        with requests_mock.Mocker() as mocker:
+            mocker.get(RutrackerPlugin.cloudflare_verify_url, status_code=302, headers={'Location': '/login.php'})
+            valid, error = self.plugin.validate_cloudflare_credentials(
+                {'User-Agent': 'Monitorrent test agent'}, {'cf_clearance': 'clearance-value'})
+        self.assertTrue(valid)
+        self.assertIsNone(error)
+
+    def test_validate_cloudflare_credentials_challenge(self):
+        with requests_mock.Mocker() as mocker:
+            mocker.get(RutrackerPlugin.cloudflare_verify_url, status_code=403,
+                       headers={'cf-mitigated': 'challenge'}, text='Just a moment...')
+            valid, error = self.plugin.validate_cloudflare_credentials(
+                {'User-Agent': 'Monitorrent test agent'}, {'cf_clearance': 'clearance-value'})
+        self.assertFalse(valid)
+        self.assertIn('Cloudflare still returns the anti-bot check', error)

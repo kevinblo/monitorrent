@@ -39,6 +39,8 @@ class Tracker(object):
             result = {
                 'can_check': can_check,
                 'cloudflare': hasattr(type(tracker_plugin), 'cloudflare_challenge_url'),
+                'cloudflare_cookie': hasattr(type(tracker_plugin), 'validate_cloudflare_credentials') and
+                                     hasattr(type(tracker_plugin), 'save_cloudflare_credentials'),
                 'settings': settings
             }
         except KeyError as e:

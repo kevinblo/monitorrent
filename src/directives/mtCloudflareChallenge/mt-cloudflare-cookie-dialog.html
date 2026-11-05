@@ -1,0 +1,50 @@
+<md-dialog class="mt-cloudflare-cookie-dialog" aria-label="Cloudflare cookie">
+    <md-toolbar>
+        <div class="md-toolbar-tools">
+            <h2>Cloudflare cookie — {{tracker}}</h2>
+        </div>
+    </md-toolbar>
+    <md-dialog-content class="md-padding">
+        <div class="mt-cloudflare-cookie-instructions">
+            <p>
+                Use this only if your browser and monitorrent use the same public IP. If monitorrent runs on
+                a remote server, use <b>Cloudflare check</b> instead.
+            </p>
+            <ol>
+                <li>Open <a href="https://rutracker.org/forum/login.php" target="_blank" rel="noopener">rutracker.org/forum/login.php</a>
+                    in the browser that will pass the check.</li>
+                <li>Complete the Cloudflare check there.</li>
+                <li>Open DevTools (F12). In Chrome: <b>Application → Storage → Cookies → https://rutracker.org</b>.
+                    In Firefox: <b>Storage → Cookies</b>.</li>
+                <li>Copy the value of <b>cf_clearance</b>. If there is a <b>__cf_bm</b> cookie, copy it too.</li>
+                <li>Paste the values below. Do not change the prefilled User-Agent: the cookie is bound to it.</li>
+            </ol>
+        </div>
+
+        <md-input-container class="md-block">
+            <label>cf_clearance</label>
+            <input ng-model="cfClearance" required>
+        </md-input-container>
+        <md-input-container class="md-block">
+            <label>__cf_bm (optional)</label>
+            <input ng-model="cfBm">
+        </md-input-container>
+        <md-input-container class="md-block">
+            <label>User-Agent</label>
+            <input ng-model="userAgent" required>
+        </md-input-container>
+        <md-input-container class="md-block">
+            <label>Accept-Language (optional)</label>
+            <input ng-model="acceptLanguage">
+        </md-input-container>
+
+        <p class="mt-cloudflare-cookie-error" ng-if="error">{{error}}</p>
+    </md-dialog-content>
+    <md-dialog-actions layout="row">
+        <span flex></span>
+        <md-button ng-click="cancel()" ng-disabled="loading">Cancel</md-button>
+        <md-button class="md-raised md-primary" ng-click="save()" ng-disabled="loading">
+            {{loading ? 'Checking…' : 'Save and check'}}
+        </md-button>
+    </md-dialog-actions>
+</md-dialog>

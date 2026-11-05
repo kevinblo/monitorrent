@@ -363,6 +363,31 @@ paths:
           description: Cloudflare session is not accepting input
         204:
           description: Event accepted
+  /trackers/{tracker}/cloudflare-cookie:
+    parameters:
+      - name: tracker
+        in: path
+        type: string
+        required: true
+    post:
+      tags:
+        - trackers
+      security:
+        - jwt: []
+      description: Save a Cloudflare cf_clearance cookie copied from a browser and validate it
+      parameters:
+        - name: cookies
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/CloudflareCookie"
+      responses:
+        400:
+          description: Cloudflare cookie is invalid or still challenged
+        404:
+          description: Tracker plugin {tracker} not found
+        204:
+          description: Cloudflare cookie saved
   /clients:
     get:
       tags:
@@ -994,6 +1019,20 @@ definitions:
         type: integer
       has_frame:
         type: boolean
+  CloudflareCookie:
+    type: object
+    required:
+      - cf_clearance
+      - user_agent
+    properties:
+      cf_clearance:
+        type: string
+      cf_bm:
+        type: string
+      user_agent:
+        type: string
+      accept_language:
+        type: string
   CloudflareInput:
     type: object
     required:

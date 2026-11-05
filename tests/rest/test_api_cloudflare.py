@@ -6,7 +6,7 @@ from mock import Mock
 
 from monitorrent.plugins.trackers import TrackerSettings
 from monitorrent.rest.cloudflare import TrackerCloudflareSession, TrackerCloudflareSessionById, \
-    TrackerCloudflareFrame, TrackerCloudflareInput
+    TrackerCloudflareFrame, TrackerCloudflareInput, TrackerCloudflareCookie
 from tests import RestTestBase
 
 
@@ -65,9 +65,15 @@ class FakePlugin(object):
 
     def __init__(self):
         self.saved = None
+        self.validated = None
+        self.validate_result = (True, None)
 
     def init(self, tracker_settings):
         self.tracker_settings = tracker_settings
+
+    def validate_cloudflare_credentials(self, headers, cookies):
+        self.validated = (headers, cookies)
+        return self.validate_result
 
     def save_cloudflare_credentials(self, headers, cookies):
         self.saved = (headers, cookies)
@@ -129,6 +135,57 @@ class TrackerCloudflareSessionTest(RestTestBase):
         self.simulate_request('/api/trackers/tracker.org/cloudflare', method='POST')
 
         self.assertEqual(self.srmock.status, falcon.HTTP_BAD_REQUEST)
+
+
+class TrackerCloudflareCookieTest(RestTestBase):
+    def setUp(self, disable_auth=True):
+        super(TrackerCloudflareCookieTest, self).setUp(disable_auth)
+        self.plugin = FakePlugin()
+        self.tracker_manager = FakeTrackerManager(self.plugin)
+        resource = TrackerCloudflareCookie(self.tracker_manager)
+        self.api.add_route('/api/trackers/{tracker}/cloudflare-cookie', resource)
+
+    def test_save_cookie(self):
+        self.simulate_request('/api/trackers/tracker.org/cloudflare-cookie', method='POST', body=json.dumps({
+            'cf_clearance': 'cf_clearance=clearance-value',
+            'cf_bm': '__cf_bm=bm-value',
+            'user_agent': 'Monitorrent test agent',
+            'accept_language': 'en-US',
+        }))
+
+        self.assertEqual(self.srmock.status, falcon.HTTP_NO_CONTENT)
+        self.assertEqual(self.plugin.validated, (
+            {'User-Agent': 'Monitorrent test agent', 'Accept-Language': 'en-US'},
+            {'cf_clearance': 'clearance-value', '__cf_bm': 'bm-value'},
+        ))
+        self.assertEqual(self.plugin.saved, self.plugin.validated)
+
+    def test_rejected_cookie(self):
+        self.plugin.validate_result = (False, 'Cloudflare still returns the anti-bot check.')
+
+        self.simulate_request('/api/trackers/tracker.org/cloudflare-cookie', method='POST', body=json.dumps({
+            'cf_clearance': 'clearance-value',
+            'user_agent': 'Monitorrent test agent',
+        }))
+
+        self.assertEqual(self.srmock.status, falcon.HTTP_BAD_REQUEST)
+        self.assertIsNone(self.plugin.saved)
+
+    def test_missing_cf_clearance(self):
+        self.simulate_request('/api/trackers/tracker.org/cloudflare-cookie', method='POST', body=json.dumps({
+            'user_agent': 'Monitorrent test agent',
+        }))
+
+        self.assertEqual(self.srmock.status, falcon.HTTP_BAD_REQUEST)
+        self.assertIsNone(self.plugin.validated)
+
+    def test_missing_user_agent(self):
+        self.simulate_request('/api/trackers/tracker.org/cloudflare-cookie', method='POST', body=json.dumps({
+            'cf_clearance': 'clearance-value',
+        }))
+
+        self.assertEqual(self.srmock.status, falcon.HTTP_BAD_REQUEST)
+        self.assertIsNone(self.plugin.validated)
 
 
 class TrackerCloudflareSessionByIdTest(RestTestBase):

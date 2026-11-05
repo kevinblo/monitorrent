@@ -42,6 +42,10 @@ rutracker отдаёт часть страниц через Cloudflare managed c
   `login.php`, UI показывает его кадры и передаёт клики/клавиши, затем monitorrent забирает
   `cf_clearance` и User-Agent. Устройство и ограничения — [cloudflare-dev.md](cloudflare-dev.md).
   Автоматического обхода нет: challenge решает пользователь.
+- Резервный путь — **Cloudflare cookie**: пользователь проходит проверку в своём браузере и
+  переносит `cf_clearance`. `validate_cloudflare_credentials` проверяет его запросом к
+  `privmsg.php` через `cloudflare_verify_url` и сохраняет только при успехе. Работает лишь при
+  совпадении внешнего IP браузера и сервера.
 - `extract_cloudflare_credentials_and_headers` (общий с lostfilm) для rutracker больше не
   вызывается. Он ждал селектор `.left-side > .menu` из вёрстки lostfilm и на rutracker висел до
   таймаута.

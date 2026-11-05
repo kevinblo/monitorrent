@@ -185,9 +185,11 @@ class RutrackerPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerP
     topic_class = RutrackerTopic
     credentials_class = RutrackerCredentials
     cloudflare_challenge_url = "https://rutracker.org/forum/login.php"
+    cloudflare_verify_url = "https://rutracker.org/forum/privmsg.php?folder=inbox"
     cloudflare_allowed_hosts = ('rutracker.org', 'www.rutracker.org', 'challenges.cloudflare.com',
                                 'static.cloudflareinsights.com')
-    cloudflare_check_hint = u"Open Settings → Trackers → rutracker.org and press 'Cloudflare check'"
+    cloudflare_check_hint = u"Open Settings → Trackers → rutracker.org and press 'Cloudflare check' " \
+                            u"or 'Cloudflare cookie'"
     topic_form = [{
         'type': 'row',
         'content': [{
@@ -227,6 +229,18 @@ class RutrackerPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerP
         except Exception as e:
             # TODO: Log unexpected excepton
             return LoginResult.Unknown
+
+    def validate_cloudflare_credentials(self, headers, cookies):
+        try:
+            response = requests.get(self.cloudflare_verify_url, headers=headers, cookies=cookies,
+                                    allow_redirects=False, **self.tracker_settings.get_requests_kwargs())
+        except Exception as e:
+            return False, u'Request failed: {0}'.format(e)
+
+        if is_cloudflare_challenge(response):
+            return False, u'Cloudflare still returns the anti-bot check. The cookie is invalid, expired, ' \
+                          u'or was issued for another IP/User-Agent.'
+        return True, None
 
     def save_cloudflare_credentials(self, headers, cookies):
         with DBSession() as db:
