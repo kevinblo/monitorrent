@@ -3,9 +3,12 @@ app.controller('CloudflareChallengeDialogController', function ($scope, $mdDialo
     $scope.tracker = tracker;
     $scope.status = 'starting';
     $scope.error = null;
+    $scope.inputError = null;
     $scope.frameUrl = null;
     $scope.width = 1024;
     $scope.height = 768;
+
+    var terminalStatuses = ['solved', 'not_needed', 'expired', 'failed', 'cancelled'];
 
     var sessionId = null;
     var pollPromise = null;
@@ -89,19 +92,26 @@ app.controller('CloudflareChallengeDialogController', function ($scope, $mdDialo
     };
 
     var post = function (event) {
-        if (!sessionId || $scope.status !== 'pending') {
+        if (!sessionId || terminalStatuses.indexOf($scope.status) !== -1) {
             return;
         }
-        CloudflareService.input(tracker, sessionId, event).then(null, function () {
+        CloudflareService.input(tracker, sessionId, event).then(function () {
+            $scope.inputError = null;
+        }, function () {
+            $scope.inputError = 'The server did not accept the input event';
         });
     };
 
     $scope.click = function (event) {
         var element = event.currentTarget || event.target;
-        if (element && element.focus) {
-            element.focus();
-        }
         var rect = element.getBoundingClientRect();
+        if (element && element.focus) {
+            try {
+                element.focus({preventScroll: true});
+            } catch (e) {
+                element.focus();
+            }
+        }
         if (!rect.width || !rect.height) {
             return;
         }

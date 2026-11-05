@@ -280,7 +280,10 @@ class CloudflareChallengeSession(threading.Thread):
         if command_type == 'click':
             x = max(0.0, min(float(self.width - 1), float(command.get('x', 0))))
             y = max(0.0, min(float(self.height - 1), float(command.get('y', 0))))
-            page.mouse.click(x, y)
+            page.mouse.move(x, y, steps=10)
+            page.mouse.down()
+            page.wait_for_timeout(50)
+            page.mouse.up()
         elif command_type == 'key':
             key = str(command.get('key', ''))
             if not key or key in ('Shift', 'Control', 'Alt', 'Meta'):

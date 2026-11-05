@@ -1,6 +1,8 @@
 from builtins import object
 import unittest
 
+from mock import Mock
+
 from monitorrent.cloudflare import CloudflareChallengeManager, CloudflareChallengeSession, normalize_proxy
 
 
@@ -79,6 +81,27 @@ class CloudflareSessionTest(unittest.TestCase):
         self.assertTrue(session.push({'type': 'click', 'x': 1, 'y': 1}))
         session.status = 'solved'
         self.assertFalse(session.push({'type': 'click', 'x': 1, 'y': 1}))
+
+    def test_click_is_forwarded_as_mouse_events(self):
+        session = CloudflareChallengeSession('id', 'https://rutracker.org/forum/login.php')
+        page = Mock()
+
+        session._execute_command(page, {'type': 'click', 'x': 10, 'y': 20})
+
+        page.mouse.move.assert_called_once_with(10.0, 20.0, steps=10)
+        page.mouse.down.assert_called_once_with()
+        page.mouse.up.assert_called_once_with()
+        page.wait_for_timeout.assert_called_once_with(50)
+
+    def test_click_is_clamped_to_viewport(self):
+        session = CloudflareChallengeSession('id', 'https://rutracker.org/forum/login.php')
+        page = Mock()
+
+        session._execute_command(page, {'type': 'click', 'x': -100, 'y': 10000})
+
+        page.mouse.move.assert_called_once_with(0.0, float(session.height - 1), steps=10)
+        page.mouse.down.assert_called_once_with()
+        page.mouse.up.assert_called_once_with()
 
 
 class ProxyTest(unittest.TestCase):
