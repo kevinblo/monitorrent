@@ -109,7 +109,7 @@ class DelugeClientPlugin(object):
         # time_added return time in local timezone, so lets convert it to UTC
         return {
             "name": torrent[b'name'].decode('utf-8'),
-            "date_added": datetime.utcfromtimestamp(torrent[b'time_added']).replace(tzinfo=pytz.utc)
+            "date_added": datetime.fromtimestamp(torrent[b'time_added'], pytz.utc)
         }
 
     def add_torrent(self, torrent, torrent_settings):

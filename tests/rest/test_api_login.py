@@ -69,7 +69,7 @@ class SettingsAuthenticationTest(RestTestBase):
         self.assertEqual(AuthMiddleware.cookie_name, jwt_morsel.key)
         self.assertEqual("", jwt_morsel.value)
         expires = dateutil.parser.parse(jwt_morsel['expires'], ignoretz=True)
-        self.assertEqual(datetime.utcfromtimestamp(0), expires)
+        self.assertEqual(datetime(1970, 1, 1), expires)
 
     def test_logout_unauthorized(self):
         self.api.add_route(self.test_route, Logout())

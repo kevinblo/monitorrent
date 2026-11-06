@@ -8,7 +8,6 @@ import vcr.cassette
 import vcr.stubs
 import functools
 import inspect
-import codecs
 import zlib
 from unittest import TestCase
 from mock import Mock
@@ -119,7 +118,12 @@ class TimeMock(Mock):
 class ReadContentMixin(object):
     @staticmethod
     def read_content(file_name, mode='r', encoding=None):
-        with codecs.open(os.path.join(tests_dir, file_name), mode=mode, encoding=encoding) as f:
+        path = os.path.join(tests_dir, file_name)
+        if encoding is None:
+            with open(path, mode) as f:
+                return f.read()
+        # codecs.open decoded without newline translation; newline='' keeps \r\n in fixtures as is
+        with open(path, mode.replace('b', ''), encoding=encoding, newline='') as f:
             return f.read()
 
     @staticmethod

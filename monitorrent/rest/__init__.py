@@ -129,7 +129,7 @@ class AuthMiddleware(object):
     def logout(cls, resp):
         """expire JWT token cookie"""
         resp.set_cookie(cls.cookie_name, "", path='/', secure=False,
-                        expires=datetime.datetime.utcfromtimestamp(0))
+                        expires=datetime.datetime.fromtimestamp(0, datetime.timezone.utc))
 
     @classmethod
     def init(cls, secret_key, token, auth_enabled):

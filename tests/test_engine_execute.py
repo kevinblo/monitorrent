@@ -346,7 +346,7 @@ class MockClient(object):
 
     def find_torrent(self, torrent_hash):
         if self.added_hash == torrent_hash:
-            return {'date_added': datetime.datetime.utcnow(), 'name': 'file'}
+            return {'date_added': datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), 'name': 'file'}
         return None
 
     def add_torrent(self, torrent_content, torrent_settings):

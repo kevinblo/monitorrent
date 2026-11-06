@@ -141,6 +141,12 @@ Notes for maintainers (non-obvious, cost time during the 1.5.0 upgrade):
   mocks for tracker pages that changed since recording; re-recording needs live tracker accounts).
   `tests/conftest.py` marks them `xfail(strict=False)`, so **any other failure is a regression** and fails CI.
   Remove a line once its test is fixed.
+- The unit suite runs without deprecation warnings from our code (Python 3.15). The only one left is
+  `utcfromtimestamp` inside SQLAlchemy 1.3 itself; it goes away only with an SQLAlchemy upgrade.
+  `ReadContentMixin.read_content` opens fixtures with `newline=''` to keep the old `codecs.open`
+  behaviour: without it `\r\n` in recorded pages would be translated and parsing tests could drift.
+- `tests_functional/test_lostfilmtracker_parse_all_series.py` fails on purpose (`pytest.fail` on the
+  first line, the page it crawled is gone); CI runs only `tests/`.
 - Cassettes store raw gzip bodies. Under urllib3 2.x the vcrpy stub is not decoded and urllib3 enforces the
   recorded (compressed) `Content-Length`, so `tests/__init__.py` decodes bodies when the stub is built.
   It must stay at stub level: tracker test helpers (`*_helper.py`) unzip/re-zip bodies in cassette hooks.

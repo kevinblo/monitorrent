@@ -199,7 +199,7 @@ class KinozalTracker(object):
 
         soup = get_soup(response.text)
         content = soup.find("div", {"class": "mn1_content"})
-        last_update_text_element = content.find('b', text=self.last_update_text_re)
+        last_update_text_element = content.find('b', string=self.last_update_text_re)
         if last_update_text_element is None:
             return None
 
