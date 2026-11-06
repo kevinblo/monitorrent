@@ -5,12 +5,6 @@
 tests/plugins/trackers/freetorrents/test_freetorrentsplugin.py::FreeTorrentsPluginTest::test_login_verify
 tests/plugins/trackers/freetorrents/test_freetorrentstracker.py::FreeTorrentsTrackerTest::test_login
 tests/plugins/trackers/freetorrents/test_freetorrentstracker.py::FreeTorrentsTrackerTest::test_verify
-tests/plugins/trackers/rutracker/test_rutrackerplugin.py::RutrackerPluginTest::test_login_verify_fail
-tests/plugins/trackers/rutracker/test_rutrackerplugin.py::RutrackerPluginTest::test_login_verify_success
-tests/plugins/trackers/rutracker/test_rutrackertracker.py::RutrackerTrackerTest::test_get_cookies
-tests/plugins/trackers/rutracker/test_rutrackertracker.py::RutrackerTrackerTest::test_login
-tests/plugins/trackers/rutracker/test_rutrackertracker.py::RutrackerTrackerTest::test_login_failed
-tests/plugins/trackers/rutracker/test_rutrackertracker.py::RutrackerTrackerTest::test_verify
 tests/plugins/trackers/tests_lostfilm/test_lostfilmtrackerplugin.py::TestLostFilmTrackerPlugin::test_add_topic
 tests/plugins/trackers/tests_lostfilm/test_lostfilmtrackerplugin.py::TestLostFilmTrackerPlugin::test_execute_cant_download_latest_episode_and_download_without_filename
 tests/plugins/trackers/tests_lostfilm/test_lostfilmtrackerplugin.py::TestLostFilmTrackerPlugin::test_execute_download_latest_one_only
