@@ -22,10 +22,11 @@ TERMINAL_STATUSES = (STATUS_SOLVED, STATUS_NOT_NEEDED, STATUS_EXPIRED, STATUS_FA
 VIEWPORT_WIDTH = 1024
 VIEWPORT_HEIGHT = 768
 FRAME_INTERVAL = 0.5
+# only texts of the interstitial page itself: Cloudflare also injects
+# /cdn-cgi/challenge-platform/scripts/jsd/main.js into ordinary pages, so matching that path would
+# keep the window waiting for cf_clearance on a page that has no check at all
 CHALLENGE_MARKERS = (
     'Just a moment...',
-    '/cdn-cgi/challenge-platform/',
-    'challenge-platform',
     'Verifying you are human',
     'Checking your browser',
 )
@@ -140,80 +141,86 @@ class CloudflareChallengeSession(threading.Thread):
         with self._lock:
             return self.status in TERMINAL_STATUSES
 
+    def is_finished(self):
+        return self._is_terminal() and not self.is_alive()
+
     def run(self):
-        browser = None
         try:
             with sync_playwright() as playwright:
                 launch_kwargs = {'headless': True}
                 if self.proxy:
                     launch_kwargs['proxy'] = self.proxy
                 browser = playwright.firefox.launch(**launch_kwargs)
-                context = browser.new_context(viewport={'width': self.width, 'height': self.height})
-                context.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
-                page = context.new_page()
-
-                if self.allowed_hosts:
-                    page.route('**/*', self._route_request)
-
-                self._set_status(STATUS_PENDING)
-                started_at = time.monotonic()
-                deadline = started_at + self.timeout
-                navigation_error = None
                 try:
-                    page.goto(self.url, wait_until='domcontentloaded',
-                              timeout=min(int(self.timeout * 1000), 60000))
-                except Exception as e:
-                    navigation_error = str(e)
-                    log.warning('Cloudflare browser navigation failed', url=self.url, exception=navigation_error)
-
-                challenge_seen = False
-                last_frame_at = 0.0
-
-                while not self._stop_event.is_set() and time.monotonic() < deadline:
-                    self._process_commands(page)
-
-                    now = time.monotonic()
-                    if now - last_frame_at >= FRAME_INTERVAL:
-                        self._capture_frame(page)
-                        last_frame_at = now
-
-                    cookies = self._read_cookies(context)
-                    if CF_CLEARANCE in cookies:
-                        self.cookies = cookies
-                        self._capture_headers(page)
-                        self._finish_solved()
-                        return
-
-                    if not challenge_seen and now - started_at >= 1.0:
-                        challenge_seen = self._is_challenge_page(page)
-                        if not challenge_seen and now - started_at >= 5.0:
-                            if navigation_error and page.url in ('', 'about:blank'):
-                                self._set_status(STATUS_FAILED, navigation_error)
-                            else:
-                                self.cookies = cookies
-                                self._set_status(STATUS_NOT_NEEDED)
-                            return
-
-                    time.sleep(0.1)
-
-                if not self._is_terminal():
-                    self._set_status(STATUS_EXPIRED)
+                    self._run_browser(browser)
+                finally:
+                    # must happen inside sync_playwright(): after its exit the driver is gone and close() fails
+                    try:
+                        browser.close()
+                    except Exception:
+                        pass
         except Exception as e:
             log.error('Cloudflare browser failed', url=self.url, exception=str(e))
             self._set_status(STATUS_FAILED, str(e))
-        finally:
-            try:
-                if browser is not None:
-                    browser.close()
-            except Exception:
-                pass
+
+    def _run_browser(self, browser):
+        context = browser.new_context(viewport={'width': self.width, 'height': self.height})
+        context.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
+        page = context.new_page()
+
+        if self.allowed_hosts:
+            page.route('**/*', self._route_request)
+
+        self._set_status(STATUS_PENDING)
+        started_at = time.monotonic()
+        deadline = started_at + self.timeout
+        navigation_error = None
+        try:
+            page.goto(self.url, wait_until='domcontentloaded',
+                      timeout=min(int(self.timeout * 1000), 60000))
+        except Exception as e:
+            navigation_error = str(e)
+            log.warning('Cloudflare browser navigation failed', url=self.url, exception=navigation_error)
+
+        challenge_seen = False
+        last_frame_at = 0.0
+
+        while not self._stop_event.is_set() and time.monotonic() < deadline:
+            self._process_commands(page)
+
+            now = time.monotonic()
+            if now - last_frame_at >= FRAME_INTERVAL:
+                self._capture_frame(page)
+                last_frame_at = now
+
+            cookies = self._read_cookies(context)
+            if CF_CLEARANCE in cookies:
+                self.cookies = cookies
+                self._capture_headers(page)
+                self._finish_solved()
+                return
+
+            if not challenge_seen and now - started_at >= 1.0:
+                challenge_seen = self._is_challenge_page(page)
+                if not challenge_seen and now - started_at >= 5.0:
+                    if navigation_error and page.url in ('', 'about:blank'):
+                        self._set_status(STATUS_FAILED, navigation_error)
+                    else:
+                        self.cookies = cookies
+                        self._set_status(STATUS_NOT_NEEDED)
+                    return
+
+            time.sleep(0.1)
+
+        if not self._is_terminal():
+            self._set_status(STATUS_EXPIRED)
 
     def _finish_solved(self):
         try:
             if self.on_solved:
                 self.on_solved(self.headers, self.cookies)
         except Exception as e:
-            log.error('Failed to save Cloudflare credentials', exception=str(e))
+            log.error('Cloudflare credentials rejected or not saved', exception=str(e))
             self._set_status(STATUS_FAILED, str(e))
             return
         self._set_status(STATUS_SOLVED)
@@ -318,6 +325,9 @@ class CloudflareChallengeManager(object):
 
     def start(self, tracker, url, allowed_hosts=None, proxy=None, on_solved=None):
         with self._lock:
+            # finished sessions only hold their last frame and would count against the limit forever
+            self._sessions = {name: s for name, s in self._sessions.items()
+                              if name == tracker or not s.is_finished()}
             old_session = self._sessions.get(tracker)
             if old_session is not None:
                 old_session.stop()
@@ -333,11 +343,13 @@ class CloudflareChallengeManager(object):
                 timeout=self._timeout,
                 on_solved=on_solved,
             )
+            # started under the lock: a concurrent start() may join any registered session, and
+            # join() on a thread that was never started raises RuntimeError
+            session.start()
             self._sessions[tracker] = session
 
         if old_session is not None:
             old_session.join(timeout=5)
-        session.start()
         return session
 
     def get(self, tracker, session_id):

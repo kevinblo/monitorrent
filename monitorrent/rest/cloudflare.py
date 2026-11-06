@@ -30,7 +30,15 @@ class TrackerCloudflareSession(object):
         plugin.init(self.tracker_manager.settings_manager.tracker_settings)
         proxy = normalize_proxy(plugin.tracker_settings.proxies) if plugin.tracker_settings else None
 
+        validate_credentials = getattr(plugin, 'validate_cloudflare_credentials', None)
+
         def on_solved(headers, cookies):
+            # cf_clearance in the browser does not mean plain requests will pass: check them the same
+            # way as an imported cookie, otherwise the window reports success and the next check fails
+            if validate_credentials:
+                valid, error = validate_credentials(headers, cookies)
+                if not valid:
+                    raise Exception(error)
             save_credentials(headers, cookies)
 
         try:

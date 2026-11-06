@@ -124,6 +124,19 @@ class TrackerCloudflareSessionTest(RestTestBase):
         self.cloudflare_manager.started['on_solved']({'User-Agent': 'UA'}, {'cf_clearance': 'cf'})
 
         self.assertEqual(self.plugin.saved, ({'User-Agent': 'UA'}, {'cf_clearance': 'cf'}))
+        self.assertEqual(self.plugin.validated, ({'User-Agent': 'UA'}, {'cf_clearance': 'cf'}))
+
+    def test_start_should_not_save_rejected_credentials(self):
+        resource = TrackerCloudflareSession(self.tracker_manager, self.cloudflare_manager)
+        self.api.add_route('/api/trackers/{tracker}/cloudflare', resource)
+        self.simulate_request('/api/trackers/tracker.org/cloudflare', method='POST')
+        self.plugin.validate_result = (False, 'still challenged')
+
+        with self.assertRaises(Exception) as ctx:
+            self.cloudflare_manager.started['on_solved']({'User-Agent': 'UA'}, {'cf_clearance': 'cf'})
+
+        self.assertEqual(str(ctx.exception), 'still challenged')
+        self.assertIsNone(self.plugin.saved)
 
     def test_start_unknown_tracker(self):
         resource = TrackerCloudflareSession(self.tracker_manager, self.cloudflare_manager)

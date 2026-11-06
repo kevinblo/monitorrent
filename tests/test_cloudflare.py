@@ -13,6 +13,7 @@ class FakeSession(object):
         self.kwargs = kwargs
         self.started = False
         self.stopped = False
+        self.finished = False
 
     def start(self):
         self.started = True
@@ -21,7 +22,11 @@ class FakeSession(object):
         self.stopped = True
 
     def join(self, timeout=None):
-        pass
+        if not self.started:
+            raise RuntimeError('cannot join thread before it is started')
+
+    def is_finished(self):
+        return self.finished
 
     def snapshot(self):
         return {'session_id': self.session_id}
@@ -56,6 +61,24 @@ class CloudflareChallengeManagerTest(unittest.TestCase):
 
         with self.assertRaises(RuntimeError):
             manager.start('two.org', 'https://two.org/login')
+
+    def test_finished_sessions_do_not_count_against_limit(self):
+        manager = CloudflareChallengeManager(session_factory=FakeSession, max_sessions=1)
+        first = manager.start('one.org', 'https://one.org/login')
+        first.finished = True
+
+        second = manager.start('two.org', 'https://two.org/login')
+
+        self.assertIs(manager.get('two.org', second.session_id), second)
+        self.assertIsNone(manager.get('one.org', first.session_id))
+
+    def test_registered_session_is_already_started(self):
+        # a concurrent start() joins the registered session; it must be a started thread by then
+        manager = CloudflareChallengeManager(session_factory=FakeSession)
+        first = manager.start('tracker.org', 'https://tracker.org/login')
+
+        self.assertTrue(first.started)
+        manager.start('tracker.org', 'https://tracker.org/login')
 
     def test_stop_stops_all_sessions(self):
         manager = CloudflareChallengeManager(session_factory=FakeSession)
@@ -111,6 +134,26 @@ class CloudflareSessionTest(unittest.TestCase):
 
         page.keyboard.press.assert_called_once_with('Space')
         page.keyboard.type.assert_not_called()
+
+
+class ChallengePageTest(unittest.TestCase):
+    def _page(self, title, content):
+        page = Mock()
+        page.title.return_value = title
+        page.content.return_value = content
+        return page
+
+    def test_interstitial_is_challenge(self):
+        session = CloudflareChallengeSession('id', 'https://tracker.org/login')
+        page = self._page('Just a moment...', '<html></html>')
+
+        self.assertTrue(session._is_challenge_page(page))
+
+    def test_page_with_injected_cloudflare_script_is_not_challenge(self):
+        session = CloudflareChallengeSession('id', 'https://tracker.org/login')
+        page = self._page('Tracker', '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>')
+
+        self.assertFalse(session._is_challenge_page(page))
 
 
 class ProxyTest(unittest.TestCase):
