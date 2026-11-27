@@ -3,20 +3,23 @@ from future import standard_library
 standard_library.install_aliases()
 from builtins import object
 import sys
+import structlog
 from requests import Session
 import requests
 import urllib.request, urllib.parse, urllib.error
-from sqlalchemy import Column, Integer, String, ForeignKey
+from sqlalchemy import Column, Integer, String, ForeignKey, MetaData, Table
 from monitorrent.db import Base, DBSession
 from monitorrent.plugins import Topic
 from monitorrent.plugin_managers import register_plugin
 from monitorrent.utils.soup import get_soup
 from monitorrent.utils.bittorrent_ex import Torrent
 from monitorrent.plugins.trackers import TrackerPluginBase, WithCredentialsMixin, ExecuteWithHashChangeMixin, LoginResult
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlparse, unquote, quote
 from phpserialize import loads
 
 PLUGIN_NAME = 'nnmclub.to'
+
+log = structlog.get_logger()
 
 
 class NnmClubCredentials(Base):
@@ -26,6 +29,8 @@ class NnmClubCredentials(Base):
     password = Column(String, primary_key=True)
     user_id = Column(String, nullable=True)
     sid = Column(String, nullable=True)
+    # phpbb2mysql_4_data: phpBB autologin cookie, the only way in since login.php requires a captcha
+    autologin = Column(String, nullable=True)
 
 
 class NnmClubTopic(Topic):
@@ -41,8 +46,47 @@ class NnmClubTopic(Topic):
 
 class NnmClubLoginFailedException(Exception):
     def __init__(self, code, message):
+        super(NnmClubLoginFailedException, self).__init__(message)
         self.code = code
         self.message = message
+
+
+LOGIN_INVALID_PASSWORD = 1
+LOGIN_CAPTCHA_REQUIRED = 3
+LOGIN_COOKIE_REJECTED = 4
+
+SID_COOKIE = 'phpbb2mysql_4_sid'
+DATA_COOKIE = 'phpbb2mysql_4_data'
+MAX_COOKIE_LENGTH = 4096
+
+
+def upgrade(engine, operations_factory):
+    if not engine.dialect.has_table(engine.connect(), NnmClubCredentials.__tablename__):
+        return
+    if get_current_version(engine) == 0:
+        with operations_factory() as operations:
+            operations.add_column(NnmClubCredentials.__tablename__, Column('autologin', String, nullable=True))
+
+
+def get_current_version(engine):
+    credentials = Table(NnmClubCredentials.__tablename__, MetaData(engine), autoload=True)
+    return 1 if 'autologin' in credentials.columns else 0
+
+
+def parse_data_cookie(data):
+    """Return (user_id, has_autologin_key) from a phpbb2mysql_4_data cookie value or None."""
+    try:
+        parsed = loads(unquote(data).encode('utf-8'))
+    except Exception:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    user_id = parsed.get(b'userid')
+    if isinstance(user_id, bytes):
+        user_id = user_id.decode('utf-8', 'replace')
+    user_id = str(user_id) if user_id is not None else ''
+    autologin_id = parsed.get(b'autologinid')
+    return user_id, bool(autologin_id)
 
 
 class NnmClubTracker(object):
@@ -51,10 +95,12 @@ class NnmClubTracker(object):
     title_headers = [u'torrent :: nnm-club', ' :: nnm-club']
     _login_url = u'https://nnmclub.to/forum/login.php'
     _profile_page = u"https://nnmclub.to/forum/profile.php?mode=viewprofile&u={}"
+    _index_page = u'https://nnmclub.to/forum/index.php'
 
     def __init__(self, user_id=None, sid=None):
         self.user_id = user_id
         self.sid = sid
+        self.autologin = None
 
     def setup(self, user_id=None, sid=None):
         self.user_id = user_id
@@ -89,14 +135,43 @@ class NnmClubTracker(object):
         data = {"username": username, "password": password, "autologin": "on", "login": "%C2%F5%EE%E4"}
         login_result = s.post(self._login_url, data, **self.tracker_settings.get_requests_kwargs())
         if login_result.url.startswith(self._login_url):
-            # TODO get error info (although it shouldn't contain anything useful
-            raise NnmClubLoginFailedException(1, "Invalid login or password")
+            # since 11.2026 the form carries a Cloudflare Turnstile captcha; without it the site answers
+            # "Вы ввели неверный код подтверждения" whatever the password is
+            if u'код подтверждения' in login_result.text:
+                raise NnmClubLoginFailedException(LOGIN_CAPTCHA_REQUIRED, "Login form requires a captcha")
+            raise NnmClubLoginFailedException(LOGIN_INVALID_PASSWORD, "Invalid login or password")
         else:
-            sid = s.cookies[u'phpbb2mysql_4_sid']
-            data = s.cookies[u'phpbb2mysql_4_data']
-            parsed_data = loads(unquote(data).encode('utf-8'))
-            self.user_id = parsed_data[u'userid'.encode('utf-8')].decode('utf-8')
+            sid = s.cookies[SID_COOKIE]
+            data = s.cookies[DATA_COOKIE]
+            parsed = parse_data_cookie(data)
+            self.user_id = parsed[0] if parsed else None
             self.sid = sid
+            self.autologin = data
+
+    def login_with_autologin(self, data):
+        """Open a new session from the autologin cookie the user copied from a browser.
+
+        The browser's own sid is useless here: phpBB binds a session to the client IP, while the
+        autologin key is not bound and makes the forum start a fresh session for our IP.
+        """
+        parsed = parse_data_cookie(data)
+        if not parsed or not parsed[1] or parsed[0] in ('', '-1'):
+            raise NnmClubLoginFailedException(LOGIN_COOKIE_REJECTED,
+                                              "The cookie is not a logged in phpbb2mysql_4_data value "
+                                              "(was 'Log me on automatically' checked?)")
+        s = Session()
+        r = s.get(self._index_page, cookies={DATA_COOKIE: data}, **self.tracker_settings.get_requests_kwargs())
+        # the session jar also holds cookies set on redirects, the response one covers mocked transports
+        sid = r.cookies.get(SID_COOKIE) or s.cookies.get(SID_COOKIE)
+        if not sid:
+            raise NnmClubLoginFailedException(LOGIN_COOKIE_REJECTED, "nnmclub did not start a session")
+        self.user_id = parsed[0]
+        self.sid = sid
+        # the forum may hand out a refreshed autologin cookie; keep the newest one
+        self.autologin = r.cookies.get(DATA_COOKIE) or s.cookies.get(DATA_COOKIE) or data
+        if not self.verify():
+            raise NnmClubLoginFailedException(LOGIN_COOKIE_REJECTED,
+                                              "nnmclub ignored the cookie: it expired or you logged out")
 
     def verify(self):
         cookies = self.get_cookies()
@@ -141,6 +216,12 @@ class NnmClubPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerPlu
     tracker = NnmClubTracker()
     topic_class = NnmClubTopic
     credentials_class = NnmClubCredentials
+    session_cookie = {
+        'name': DATA_COOKIE,
+        'login_url': u'https://nnmclub.to/forum/login.php',
+        'domain': u'nnmclub.to',
+    }
+    login_hint = u"Open Settings → Trackers → nnmclub.to and press 'Session cookie'"
     topic_form = [{
         'type': 'row',
         'content': [{
@@ -158,31 +239,75 @@ class NnmClubPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerPlu
                 return LoginResult.CredentialsNotSpecified
             username = cred.username
             password = cred.password
-            if not username or not password:
-                return LoginResult.CredentialsNotSpecified
+            autologin = cred.autologin
+        if autologin:
+            try:
+                self.tracker.login_with_autologin(autologin)
+                self._save_session()
+                return LoginResult.Ok
+            except Exception as e:
+                log.warning("nnmclub autologin cookie failed, trying password", exception=str(e))
+        if not username or not password:
+            return LoginResult.CaptchaRequired if autologin else LoginResult.CredentialsNotSpecified
         try:
             self.tracker.login(username, password)
-            with DBSession() as db:
-                cred = db.query(self.credentials_class).first()
-                cred.user_id = self.tracker.user_id
-                cred.sid = self.tracker.sid
+            self._save_session()
             return LoginResult.Ok
         except NnmClubLoginFailedException as e:
-            if e.code == 1:
+            if e.code == LOGIN_INVALID_PASSWORD:
                 return LoginResult.IncorrentLoginPassword
+            if e.code == LOGIN_CAPTCHA_REQUIRED:
+                return LoginResult.CaptchaRequired
             return LoginResult.Unknown
         except Exception as e:
-            # TODO: Log unexpected excepton
+            log.warning("nnmclub login failed", exception=str(e))
             return LoginResult.Unknown
+
+    def _save_session(self):
+        with DBSession() as db:
+            cred = db.query(self.credentials_class).first()
+            cred.user_id = self.tracker.user_id
+            cred.sid = self.tracker.sid
+            if self.tracker.autologin:
+                cred.autologin = self.tracker.autologin
+
+    def import_session_cookie(self, value):
+        """Check a phpbb2mysql_4_data value copied from the browser and keep it. Returns (ok, error)."""
+        if not isinstance(value, str):
+            return False, u'Cookie value is required'
+        value = value.strip()
+        prefix = DATA_COOKIE + '='
+        if value.startswith(prefix):
+            value = value[len(prefix):]
+        if not value or len(value) > MAX_COOKIE_LENGTH:
+            return False, u'Cookie value is required and must be at most {0} characters'.format(MAX_COOKIE_LENGTH)
+        if '%' not in value:
+            # some cookie viewers show the decoded a:2:{...} form; the forum expects it url-encoded
+            value = quote(value, safe='')
+        try:
+            self.tracker.login_with_autologin(value)
+        except NnmClubLoginFailedException as e:
+            return False, e.message
+        except Exception as e:
+            return False, u'Request failed: {0}'.format(e)
+        with DBSession() as db:
+            cred = db.query(self.credentials_class).first()
+            if cred is None:
+                # the row is keyed by username/password; the regular credentials form fills them later
+                cred = self.credentials_class(username=u'', password=u'')
+                db.add(cred)
+            cred.user_id = self.tracker.user_id
+            cred.sid = self.tracker.sid
+            cred.autologin = self.tracker.autologin
+        return True, None
 
     def verify(self):
         with DBSession() as db:
             cred = db.query(self.credentials_class).first()
             if not cred:
                 return False
-            username = cred.username
-            password = cred.password
-            if not username or not password or not cred.user_id or not cred.sid:
+            # a session imported from a cookie has no username/password, so only the session matters
+            if not cred.user_id or not cred.sid:
                 return False
             self.tracker.setup(cred.user_id, cred.sid)
         return self.tracker.verify()
@@ -199,4 +324,4 @@ class NnmClubPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerPlu
         return request.prepare()
 
 
-register_plugin('tracker', PLUGIN_NAME, NnmClubPlugin())
+register_plugin('tracker', PLUGIN_NAME, NnmClubPlugin(), upgrade=upgrade)

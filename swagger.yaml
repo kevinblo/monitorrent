@@ -397,6 +397,39 @@ paths:
                 type: boolean
               login:
                 type: string
+  /trackers/{tracker}/session-cookie:
+    parameters:
+      - name: tracker
+        in: path
+        type: string
+        required: true
+    post:
+      tags:
+        - trackers
+      security:
+        - jwt: []
+      description: >
+        Import a login cookie copied from a browser (nnmclub.to: phpbb2mysql_4_data) for trackers whose
+        login form requires a captcha. The cookie is checked by opening a session with it before saving.
+      parameters:
+        - name: cookie
+          in: body
+          required: true
+          schema:
+            type: object
+            required:
+              - cookie
+            properties:
+              cookie:
+                type: string
+                description: Cookie value, optionally prefixed with "name="; at most 4096 characters
+      responses:
+        400:
+          description: Not supported by the tracker, or the cookie was rejected
+        404:
+          description: Tracker plugin {tracker} not found
+        200:
+          description: Session started and cookie saved
   /clients:
     get:
       tags:

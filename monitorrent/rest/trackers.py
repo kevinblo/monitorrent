@@ -41,6 +41,8 @@ class Tracker(object):
                 'cloudflare': hasattr(type(tracker_plugin), 'cloudflare_challenge_url'),
                 'cloudflare_cookie': hasattr(type(tracker_plugin), 'validate_cloudflare_credentials') and
                                      hasattr(type(tracker_plugin), 'save_cloudflare_credentials'),
+                'session_cookie': getattr(type(tracker_plugin), 'session_cookie', None)
+                                  if hasattr(type(tracker_plugin), 'import_session_cookie') else None,
                 'settings': settings
             }
         except KeyError as e:
@@ -73,3 +75,34 @@ class TrackerCheck(object):
         except KeyError as e:
             raise falcon.HTTPNotFound(title='Tracker plugin \'{0}\' not found'.format(tracker), description=str(e))
         resp.status = falcon.HTTP_OK
+
+
+# noinspection PyUnusedLocal
+class TrackerSessionCookie(object):
+    """Import a login cookie copied from the user's browser, for trackers whose login form needs a captcha."""
+    def __init__(self, tracker_manager):
+        """
+        :type tracker_manager: TrackersManager
+        """
+        self.tracker_manager = tracker_manager
+
+    def on_post(self, req, resp, tracker):
+        try:
+            plugin = self.tracker_manager.get_tracker(tracker)
+        except KeyError as e:
+            raise falcon.HTTPNotFound(title='Tracker plugin \'{0}\' not found'.format(tracker), description=str(e))
+
+        import_cookie = getattr(plugin, 'import_session_cookie', None)
+        if not import_cookie:
+            raise falcon.HTTPBadRequest(title='NotSupported',
+                                        description='Tracker plugin \'{0}\' does not support session cookies'
+                                        .format(tracker))
+        body = req.json
+        if not isinstance(body, dict) or not isinstance(body.get('cookie'), str):
+            raise falcon.HTTPBadRequest(title='Invalid session cookie', description='JSON object with cookie is required')
+
+        plugin.init(self.tracker_manager.settings_manager.tracker_settings)
+        ok, error = import_cookie(body['cookie'])
+        if not ok:
+            raise falcon.HTTPBadRequest(title='Session cookie rejected', description=error)
+        resp.json = {'status': 'ok'}

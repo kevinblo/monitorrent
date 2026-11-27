@@ -283,6 +283,7 @@ class LoginResult(Enum):
     CredentialsNotSpecified = 2
     IncorrentLoginPassword = 3
     CloudflareChallenge = 4
+    CaptchaRequired = 5
     InternalServerError = 500
     ServiceUnavailable = 503
     Unknown = 999
@@ -296,6 +297,8 @@ class LoginResult(Enum):
             return u"Incorrent login/password"
         if self == LoginResult.CloudflareChallenge:
             return u"Tracker answers with a Cloudflare anti-bot check, automatic access is blocked"
+        if self == LoginResult.CaptchaRequired:
+            return u"Tracker login form requires a captcha, import a session cookie from your browser"
         if self == LoginResult.InternalServerError:
             return u"Internal server error"
         if self == LoginResult.ServiceUnavailable:
@@ -371,6 +374,10 @@ class WithCredentialsMixin(with_metaclass(abc.ABCMeta, TrackerPluginMixinBase)):
                     if hint:
                         message += u"<br/>" + hint
                     log.warning("Cloudflare challenge detected", tracker=self.__class__.__name__)
+                elif login_result == LoginResult.CaptchaRequired:
+                    hint = getattr(self, 'login_hint', None)
+                    if hint:
+                        message += u"<br/>" + hint
                 engine.failed(message)
                 return False
             engine.info(u"Login successful")

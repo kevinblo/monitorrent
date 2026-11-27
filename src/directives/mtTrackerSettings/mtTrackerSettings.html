@@ -5,6 +5,7 @@
 		<md-button class="md-raised" ng-if="tracker.can_check" ng-click="check(tracker.name)">Check</md-button>
 		<md-button class="md-raised" ng-if="tracker.cloudflare" ng-click="cloudflareCheck($event)">Cloudflare check</md-button>
 		<md-button class="md-raised" ng-if="tracker.cloudflare_cookie" ng-click="cloudflareCookie($event)">Cloudflare cookie</md-button>
+		<md-button class="md-raised" ng-if="tracker.session_cookie" ng-click="sessionCookie($event)">Session cookie</md-button>
 	</div>
 	<p style="padding: 0 16px;" ng-if="!tracker.form">There are no settigs for this tracker</p>
 </div>

@@ -25,7 +25,7 @@ from monitorrent.rest import create_api, AuthMiddleware
 from monitorrent.rest.static_file import StaticFiles
 from monitorrent.rest.login import Login, Logout
 from monitorrent.rest.topics import TopicCollection, TopicParse, Topic, TopicResetStatus, TopicPauseState
-from monitorrent.rest.trackers import TrackerCollection, Tracker, TrackerCheck
+from monitorrent.rest.trackers import TrackerCollection, Tracker, TrackerCheck, TrackerSessionCookie
 from monitorrent.rest.cloudflare import TrackerCloudflareSession, TrackerCloudflareSessionById, \
     TrackerCloudflareFrame, TrackerCloudflareInput, TrackerCloudflareCookie
 from monitorrent.rest.clients import ClientCollection, Client, ClientCheck, DefaultClient, ClientDefault
@@ -97,6 +97,7 @@ def create_app(secret_key, token, tracker_manager, clients_manager, notifier_man
     app.add_route('/api/trackers/{tracker}/cloudflare/{session_id}/input',
                   TrackerCloudflareInput(cloudflare_manager))
     app.add_route('/api/trackers/{tracker}/cloudflare-cookie', TrackerCloudflareCookie(tracker_manager))
+    app.add_route('/api/trackers/{tracker}/session-cookie', TrackerSessionCookie(tracker_manager))
     app.add_route('/api/default_client', DefaultClient(clients_manager))
     app.add_route('/api/clients', ClientCollection(clients_manager))
     app.add_route('/api/clients/{client}', Client(clients_manager))
