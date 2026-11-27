@@ -6,17 +6,14 @@
     </md-toolbar>
     <md-dialog-content class="md-padding">
         <div class="mt-session-cookie-instructions">
-            <p>The login form of this tracker requires a captcha, so monitorrent cannot log in with the password.
-                Log in once in your browser and hand the session over:</p>
             <ol>
-                <li>Open <a ng-href="{{info.login_url}}" target="_blank" rel="noopener">{{info.login_url}}</a>,
-                    keep <b>Log me on automatically</b> checked, solve the captcha and log in.</li>
-                <li>Open DevTools (F12). In Chrome: <b>Application → Storage → Cookies → https://{{info.domain}}</b>.
-                    In Firefox: <b>Storage → Cookies</b>.</li>
-                <li>Copy the value of <b>{{info.name}}</b> and paste it below.</li>
+                <li>Войдите на <a ng-href="{{info.login_url}}" target="_blank" rel="noopener">{{info.login_url}}</a>
+                    с галочкой <b>«Автоматически входить»</b>.</li>
+                <li><b>F12</b> → <b>Application → Cookies</b> (Firefox: <b>Хранилище → Куки</b>) →
+                    <b>https://{{info.domain}}</b>.</li>
+                <li>Скопируйте значение <b>{{info.name}}</b> (начинается с <code>a%3A</code>) и вставьте ниже.</li>
             </ol>
-            <p>Unlike a Cloudflare cookie this one is not bound to your IP: it works from a remote server too.
-                It stops working if you press <b>Log out</b> on the site.</p>
+            <p>Подробная инструкция — в настройках трекера под кнопками.</p>
         </div>
 
         <md-input-container class="md-block">

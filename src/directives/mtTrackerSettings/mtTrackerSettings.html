@@ -7,5 +7,25 @@
 		<md-button class="md-raised" ng-if="tracker.cloudflare_cookie" ng-click="cloudflareCookie($event)">Cloudflare cookie</md-button>
 		<md-button class="md-raised" ng-if="tracker.session_cookie" ng-click="sessionCookie($event)">Session cookie</md-button>
 	</div>
+	<div class="mt-session-cookie-help" ng-if="tracker.session_cookie">
+		<h4>Как войти: форма входа на сайте требует капчу</h4>
+		<p>По логину и паролю monitorrent войти не может. Один раз передайте ему свою сессию из браузера
+			на компьютере (в мобильном браузере cookie не посмотреть):</p>
+		<ol>
+			<li>Откройте <a ng-href="{{tracker.session_cookie.login_url}}" target="_blank" rel="noopener">{{tracker.session_cookie.login_url}}</a>,
+				оставьте галочку <b>«Автоматически входить при каждом посещении»</b>, пройдите капчу и войдите.</li>
+			<li>Нажмите <b>F12</b>.
+				Chrome, Edge, Яндекс: вкладка <b>Application</b> → слева <b>Storage → Cookies → https://{{tracker.session_cookie.domain}}</b>.
+				Firefox: вкладка <b>Хранилище</b> (Storage) → <b>Куки</b> → <b>https://{{tracker.session_cookie.domain}}</b>.</li>
+			<li>Найдите строку <b>{{tracker.session_cookie.name}}</b> (удобно ввести <i>data</i> в поле фильтра),
+				дважды щёлкните по столбцу <b>Value</b> и скопируйте значение целиком (Ctrl+A, Ctrl+C).
+				Оно начинается с <code>a%3A</code>.</li>
+			<li>Здесь нажмите <b>Session cookie</b>, вставьте значение и нажмите <b>Save and check</b>.
+				При успехе окно закроется и сразу выполнится <b>Check</b>.</li>
+		</ol>
+		<p>Cookie не привязана к IP: копировать можно с домашнего компьютера, даже если monitorrent на сервере.
+			Она перестанет работать, если нажать <b>«Выход»</b> на сайте — тогда повторите шаги.
+			Логин и пароль выше можно оставить: они пригодятся, если капчу уберут.</p>
+	</div>
 	<p style="padding: 0 16px;" ng-if="!tracker.form">There are no settigs for this tracker</p>
 </div>
