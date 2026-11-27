@@ -148,3 +148,33 @@ class NnmClubUpgradeTest(DbTestCase):
 
     def test_no_table(self):
         upgrade(self.engine, UpgradeTestCase.operation_factory)
+
+
+class NnmClubParseUrlTest(DbTestCase):
+    TOPIC = 'https://nnmclub.to/forum/viewtopic.php?t=1'
+
+    def setUp(self):
+        super(NnmClubParseUrlTest, self).setUp()
+        self.plugin = NnmClubPlugin()
+        self.plugin.tracker = NnmClubTracker()
+        self.plugin.init(TrackerSettings(10, None))
+
+    def test_http_link_is_fetched_over_https(self):
+        with requests_mock.Mocker() as mocker:
+            mocker.get(self.TOPIC, text=u'<title>Name :: NNM-Club</title>')
+            result = self.plugin.parse_url('http://nnmclub.to/forum/viewtopic.php?t=1')
+        self.assertEqual(result, {'original_name': u'Name'})
+
+    def test_uses_saved_session(self):
+        with DBSession() as db:
+            db.add(NnmClubCredentials(username=u'', password=u'', user_id='1', sid='sid'))
+        with requests_mock.Mocker() as mocker:
+            mocker.get(self.TOPIC, text=u'<title>Name :: NNM-Club</title>')
+            self.plugin.parse_url(self.TOPIC)
+            self.assertEqual(mocker.request_history[0].headers['Cookie'], 'phpbb2mysql_4_sid=sid')
+
+    def test_redirect_to_login_is_not_a_topic(self):
+        with requests_mock.Mocker() as mocker:
+            mocker.get(self.TOPIC, status_code=302, headers={'Location': LOGIN})
+            mocker.get(LOGIN, text=u'<title>Вход :: NNM-Club</title>')
+            self.assertIsNone(self.plugin.parse_url(self.TOPIC))

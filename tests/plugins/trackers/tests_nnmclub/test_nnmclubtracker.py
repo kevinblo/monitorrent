@@ -23,7 +23,7 @@ class NnmClubTrackerTest(TestCase):
         self.assertFalse(self.tracker.can_parse_url(u'http://not-nnmclub.to/forum/viewtopic.php?t=409969'))
 
     def test_get_url(self):
-        expected = u'http://nnmclub.to/forum/viewtopic.php?t=409969'
+        expected = u'https://nnmclub.to/forum/viewtopic.php?t=409969'
         self.assertEqual(self.tracker.get_url(u'http://nnmclub.to/forum/viewtopic.php?t=409969'), expected)
 
     @use_vcr

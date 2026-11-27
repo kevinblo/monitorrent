@@ -112,6 +112,7 @@ class TrackersManager(object):
             parsed_url = tracker.prepare_add_topic(url)
             if parsed_url:
                 return {'form': tracker.topic_form, 'settings': parsed_url}
+        log.warning("No tracker plugin could parse url", url=url)
         return None
 
     def add_topic(self, url, params):

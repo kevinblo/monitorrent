@@ -13,7 +13,8 @@ from monitorrent.plugins import Topic
 from monitorrent.plugin_managers import register_plugin
 from monitorrent.utils.soup import get_soup
 from monitorrent.utils.bittorrent_ex import Torrent
-from monitorrent.plugins.trackers import TrackerPluginBase, WithCredentialsMixin, ExecuteWithHashChangeMixin, LoginResult
+from monitorrent.plugins.trackers import TrackerPluginBase, WithCredentialsMixin, ExecuteWithHashChangeMixin, \
+    LoginResult, is_cloudflare_challenge
 from urllib.parse import urlparse, unquote, quote
 from phpserialize import loads
 
@@ -113,21 +114,43 @@ class NnmClubTracker(object):
     def parse_url(self, url):
         url = self.get_url(url)
         if not url or not self.can_parse_url(url):
+            # every tracker is asked about every url, so a foreign url is not worth a log line
             return None
         parsed_url = urlparse(url)
         if not parsed_url.path == '/forum/viewtopic.php':
+            log.warning("nnmclub: not a topic url, expected /forum/viewtopic.php?t=...", url=url)
             return None
 
-        r = requests.get(url, allow_redirects=False, **self.tracker_settings.get_requests_kwargs())
+        log.info("nnmclub: parse url", url=url, logged_in=bool(self.sid))
+        try:
+            r = requests.get(url, cookies=self.get_cookies() or None, **self.tracker_settings.get_requests_kwargs())
+        except Exception as e:
+            log.warning("nnmclub: request failed", url=url, exception=str(e))
+            raise
+        if is_cloudflare_challenge(r):
+            log.warning("nnmclub: Cloudflare challenge on topic page", url=url, status=r.status_code)
+            return None
         if r.status_code != 200:
+            log.warning("nnmclub: unexpected status", url=url, status=r.status_code, final_url=r.url)
+            return None
+        final_path = urlparse(r.url).path
+        if final_path != '/forum/viewtopic.php':
+            # closed topics redirect guests to login.php
+            log.warning("nnmclub: redirected away from the topic (login required?)", url=url, final_url=r.url)
             return None
         soup = get_soup(r.text)
+        if soup.title is None or not soup.title.string:
+            log.warning("nnmclub: page has no title", url=url, length=len(r.text))
+            return None
         title = soup.title.string.strip()
         for title_header in self.title_headers:
             if title.lower().endswith(title_header):
                 title = title[:-len(title_header)].strip()
                 break
+        else:
+            log.warning("nnmclub: title has no ':: NNM-Club' suffix, using it as is", url=url, title=title[:200])
 
+        log.info("nnmclub: parsed", url=url, title=title)
         return self._get_title(title)
 
     def login(self, username, password):
@@ -204,7 +227,8 @@ class NnmClubTracker(object):
         if not self.can_parse_url(url):
             return False
         parsed_url = urlparse(url)
-        parsed_url = parsed_url._replace(netloc=self.tracker_domains[0])
+        # http:// links get a 302 to https; force https so the topic page is fetched directly
+        parsed_url = parsed_url._replace(scheme='https', netloc=self.tracker_domains[0])
         return parsed_url.geturl()
 
     @staticmethod
@@ -316,6 +340,11 @@ class NnmClubPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerPlu
         return self.tracker.can_parse_url(url)
 
     def parse_url(self, url):
+        # closed topics are visible only to members: use the saved session if there is one
+        with DBSession() as db:
+            cred = db.query(self.credentials_class).first()
+            if cred is not None and cred.user_id and cred.sid:
+                self.tracker.setup(cred.user_id, cred.sid)
         return self.tracker.parse_url(url)
 
     def _prepare_request(self, topic):
