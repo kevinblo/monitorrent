@@ -76,3 +76,9 @@ Rutracker теперь использует сохранённые headers/cooki
 `verify()` больше не принимает challenge за живую сессию; вход и скачивание при challenge пишут в
 журнал понятную причину вместо «Credentials valid» / «Status: 403». Добавлены
 `is_cloudflare_challenge` и `LoginResult.CloudflareChallenge`.
+
+## 27.11.2026 — вход не перезаписывает пропуск Cloudflare
+
+`RutrackerPlugin.login` после успешного входа больше не пишет `headers/cookies` в учётку. Он сам их
+только читал из этой строки, а запись копии, взятой до POST, затирала `cf_clearance`, который окно
+проверки или импорт cookie успели сохранить за время входа. Пишутся только `uid` и `bb_data`.

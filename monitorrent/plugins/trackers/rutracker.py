@@ -217,8 +217,9 @@ class RutrackerPlugin(WithCredentialsMixin, ExecuteWithHashChangeMixin, TrackerP
                 cred = db.query(self.credentials_class).first()
                 cred.uid = self.tracker.uid
                 cred.bb_data = self.tracker.bb_data
-                cred.headers = json.dumps(self.tracker.headers)
-                cred.cookies = json.dumps(self.tracker.cookies)
+                # headers/cookies are not written back: login only read them from this row, and writing
+                # the copy taken before the POST would overwrite a cf_clearance saved meanwhile by the
+                # Cloudflare window or cookie import
             return LoginResult.Ok
         except RutrackerLoginFailedException as e:
             if e.code == 1:

@@ -117,6 +117,24 @@ class RutrackerPluginTest(DbTestCase):
             self.assertEqual(credentials.headers, '{"User-Agent": "Monitorrent test agent"}')
             self.assertEqual(credentials.cookies, '{"cf_clearance": "clearance-value"}')
 
+    def test_login_does_not_overwrite_cookies_saved_meanwhile(self):
+        with DBSession() as db:
+            db.add(RutrackerCredentials(username='login', password='password', cookies='{"cf_clearance": "old"}'))
+
+        def login(username, password, headers=None, cookies=None):
+            # the Cloudflare window saves a fresh pass while the login POST is in flight
+            self.plugin.save_cloudflare_credentials({'User-Agent': 'UA'}, {'cf_clearance': 'new'})
+            self.plugin.tracker.uid = '1'
+            self.plugin.tracker.bb_data = '0-1-hash'
+
+        with patch.object(self.plugin.tracker, 'login', side_effect=login):
+            self.assertEqual(self.plugin.login(), LoginResult.Ok)
+
+        with DBSession() as db:
+            credentials = db.query(RutrackerCredentials).first()
+            self.assertEqual(credentials.cookies, '{"cf_clearance": "new"}')
+            self.assertEqual((credentials.uid, credentials.bb_data), ('1', '0-1-hash'))
+
     def test_validate_cloudflare_credentials_success(self):
         with requests_mock.Mocker() as mocker:
             mocker.get(RutrackerPlugin.cloudflare_verify_url, status_code=302, headers={'Location': '/login.php'})
